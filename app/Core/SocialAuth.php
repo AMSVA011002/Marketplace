@@ -6,15 +6,50 @@ final class SocialAuth
 {
     public const PROVIDERS = ['google' => 'Google', 'facebook' => 'Facebook', 'x' => 'X'];
 
+    /** Read optional host-local settings. Never expose these values to a view. */
+    private static function fileSettings(): array
+    {
+        $configured = getenv('AMSVA_SOCIAL_CONFIG_FILE');
+        $path = $configured === false ? dirname(__DIR__, 2) . '/storage/config/social.json' : trim($configured);
+        if ($path === '' || !is_file($path) || !is_readable($path)) return [];
+        $size = @filesize($path);
+        if (!is_int($size) || $size > 16384) return [];
+        $json = @file_get_contents($path);
+        $settings = is_string($json) ? json_decode($json, true) : null;
+        return is_array($settings) ? $settings : [];
+    }
+
+    /** Canonical HTTPS base, used for both OAuth callbacks and secure cookies. */
+    public static function baseUrl(): ?string
+    {
+        $env = getenv('AMSVA_SOCIAL_BASE_URL');
+        $file = self::fileSettings();
+        $value = $env === false ? ($file['base_url'] ?? '') : $env;
+        if (!is_string($value)) return null;
+        $base = rtrim(trim($value), '/');
+        $parts = parse_url($base);
+        if (filter_var($base, FILTER_VALIDATE_URL) === false || !is_array($parts) || ($parts['scheme'] ?? '') !== 'https' || empty($parts['host']) || isset($parts['query']) || isset($parts['fragment']) || isset($parts['user']) || isset($parts['pass'])) return null;
+        return $base;
+    }
+
     public static function config(string $provider): ?array
     {
         if (!isset(self::PROVIDERS[$provider]) || !function_exists('curl_init')) return null;
         $prefix = 'AMSVA_SOCIAL_' . strtoupper($provider) . '_';
-        $id = trim((string) getenv($prefix . 'CLIENT_ID'));
-        $secret = trim((string) getenv($prefix . 'CLIENT_SECRET'));
-        $base = rtrim(trim((string) getenv('AMSVA_SOCIAL_BASE_URL')), '/');
-        $parts = parse_url($base);
-        if ($id === '' || $secret === '' || !is_array($parts) || ($parts['scheme'] ?? '') !== 'https' || empty($parts['host']) || isset($parts['query']) || isset($parts['fragment']) || isset($parts['user']) || isset($parts['pass'])) return null;
+        $envId = getenv($prefix . 'CLIENT_ID');
+        $envSecret = getenv($prefix . 'CLIENT_SECRET');
+        $file = self::fileSettings();
+        $providers = $file['providers'] ?? [];
+        $providerSettings = is_array($providers) && is_array($providers[$provider] ?? null) ? $providers[$provider] : [];
+        // Treat environment credentials as a pair; never mix two different apps.
+        $fromEnv = $envId !== false || $envSecret !== false;
+        $id = $fromEnv ? $envId : ($providerSettings['client_id'] ?? '');
+        $secret = $fromEnv ? $envSecret : ($providerSettings['client_secret'] ?? '');
+        if (!is_string($id) || !is_string($secret)) return null;
+        $id = trim($id);
+        $secret = trim($secret);
+        $base = self::baseUrl();
+        if ($id === '' || $secret === '' || $base === null) return null;
         return ['id' => $id, 'secret' => $secret, 'redirect' => $base . '/customer/social/' . $provider . '/callback'];
     }
 
@@ -74,9 +109,11 @@ final class SocialAuth
         if (!is_string($access) || $access === '' || strlen($access) > 8192) throw new RuntimeException('Invalid provider response');
         if ($provider === 'facebook') {
             $proof = hash_hmac('sha256', $access, $config['secret']);
-            $debug = $request('https://graph.facebook.com/debug_token?' . http_build_query(['input_token' => $access, 'access_token' => $config['id'] . '|' . $config['secret']], '', '&', PHP_QUERY_RFC3986));
+            $debug = $request('https://graph.facebook.com/v25.0/debug_token?' . http_build_query(['input_token' => $access, 'access_token' => $config['id'] . '|' . $config['secret']], '', '&', PHP_QUERY_RFC3986));
             $d = $debug['data'] ?? [];
-            if (empty($d['is_valid']) || (string) ($d['app_id'] ?? '') !== $config['id'] || (int) ($d['expires_at'] ?? 0) < time()) throw new RuntimeException('Invalid provider token');
+            $expires = $d['expires_at'] ?? null;
+            // Facebook uses zero for tokens without an expiry; validity must still be confirmed.
+            if (empty($d['is_valid']) || (string) ($d['app_id'] ?? '') !== $config['id'] || !is_numeric($expires) || (int) $expires < 0 || ((int) $expires !== 0 && (int) $expires <= time())) throw new RuntimeException('Invalid provider token');
             $user = $request('https://graph.facebook.com/v25.0/me?' . http_build_query(['fields' => 'id', 'appsecret_proof' => $proof], '', '&', PHP_QUERY_RFC3986), null, ['Authorization: Bearer ' . $access]);
             $subject = $user['id'] ?? null;
             if (!is_string($subject) || !hash_equals((string) ($d['user_id'] ?? ''), $subject)) throw new RuntimeException('Invalid provider identity');

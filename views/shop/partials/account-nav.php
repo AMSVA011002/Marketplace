@@ -11,7 +11,7 @@ $amsva_customer = $amsva_customer ?? Auth::customer();
 $amsva_current  = trim(Request::path(), '/');
 
 $amsva_items = [
-    ['label' => 'Dashboard',     'icon' => 'bi-grid-1x2',     'path' => 'customer/account',                         'match' => 'customer/account'],
+    ['label' => 'Dashboard',     'icon' => 'bi-grid-1x2',     'path' => 'customer/account',                         'match' => 'customer/account', 'exact' => true],
     ['label' => 'My Orders',     'icon' => 'bi-bag-check',    'path' => 'customer/account/orders',                  'match' => 'customer/account/orders'],
     ['label' => 'Address Book',  'icon' => 'bi-geo-alt',      'path' => 'customer/account/addresses',               'match' => 'customer/account/addresses'],
     ['label' => 'My Reviews',    'icon' => 'bi-star',         'path' => 'customer/account/reviews',                 'match' => 'customer/account/reviews'],
@@ -30,8 +30,8 @@ $amsva_items = [
 
     <nav class="amsva-side-nav mt-3">
         <?php foreach ($amsva_items as $amsva_item): ?>
-            <?php $amsva_is_active = $amsva_current === $amsva_item['match'] || str_starts_with($amsva_current, $amsva_item['match'] . '/'); ?>
-            <a class="<?= $amsva_is_active ? 'is-active' : '' ?>" href="<?= View::e($amsva_base_url . $amsva_item['path']) ?>">
+            <?php $amsva_is_active = $amsva_current === $amsva_item['match'] || (empty($amsva_item['exact']) && str_starts_with($amsva_current, $amsva_item['match'] . '/')); ?>
+            <a class="<?= $amsva_is_active ? 'is-active' : '' ?>" href="<?= View::e($amsva_base_url . $amsva_item['path']) ?>"<?= $amsva_current === $amsva_item['match'] ? ' aria-current="page"' : '' ?>>
                 <i class="bi <?= View::e($amsva_item['icon']) ?>"></i> <?= View::e($amsva_item['label']) ?>
             </a>
         <?php endforeach; ?>

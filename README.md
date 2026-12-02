@@ -124,7 +124,7 @@ The installer collects the main deployment settings. Remaining advanced defaults
 |---|---|
 | `app.name`, `app.tagline`, `app.timezone`, `app.debug` | Store identity, error verbosity (`false` in production), `app.allow_reinstall` |
 | `db.*` | `driver` (`sqlite`/`mysql`), credentials, `sqlite` file path |
-| `store.*` | base currency, default locale/channel, weight unit |
+| `store.*` | base currency, default locale/channel, weight unit; optional `store.contact.address`, `store.contact.phone` and `store.contact.email` for the footer |
 | `catalog.*` | products per page, per-page options, default sort, search min length, guest checkout, review login/approval (catalog uploads enforce their own strict 2 MiB limit) |
 | `shipping.*` | flat-rate carrier (price, per-order/per-unit), free-shipping threshold (a cart rule may override) |
 | `payments.*` | methods offered at checkout: Cash On Delivery, Money Transfer, PayPal Standard, Stripe (sandbox/offline modes — no external SDKs) |
@@ -132,10 +132,12 @@ The installer collects the main deployment settings. Remaining advanced defaults
 | `security.*` | session name/path/lifetime, CSRF header name, bcrypt cost |
 | `paths.*` | root, storage, uploads, public asset path |
 
+To display store contact details in the footer, set `store.contact.address`, `store.contact.phone` and `store.contact.email` in the host's private `storage/config/settings.php` (inside its `store` array). Leave any unknown values blank; when none are set, the footer links to the contact page instead. Back up the settings file before editing it and do not commit it. Footer checks: `php tests/footer.test.php` and, with `puppeteer-core` installed outside the repository, `NODE_PATH=<node_modules-path> CHROME_PATH=<chromium-executable> node tests/footer-browser.test.js <installed-storefront-url>`.
+
 ## Deployment to a host
 
 ### Apache
-`.htaccess` is included: it blocks `app/`, `database/`, `views/`, `config.php`, `storage/{config,database,logs,sessions,cache}` and (once installed) `install.php`, serves real files directly, rewrites everything else to `index.php`, and adds basic security headers. `storage/{config,database,logs,sessions,cache}/.htaccess` deny direct access independently of the root rules.
+`.htaccess` is included: it blocks `app/`, `database/`, `views/`, `tests/`, `tools/`, `config.php`, `storage/{config,database,logs,sessions,cache}` and (once installed) `install.php`, serves real files directly, rewrites everything else to `index.php`, and adds basic security headers. `storage/{config,database,logs,sessions,cache}/.htaccess` deny direct access independently of the root rules.
 
 Checklist:
 
@@ -154,7 +156,7 @@ server {
     index index.php;
 
     # never serve sources or private storage
-    location ~ ^/(app|database|views|config\.php)(/|$) { return 403; }
+    location ~ ^/(app|database|views|tests|tools|config\.php)(/|$) { return 403; }
     location ~ ^/storage/(config|database|logs|sessions|cache)(/|$) { return 403; }
 
     # Serve catalog uploads strictly as static images, never as scripts.
@@ -226,7 +228,7 @@ Finance → Taxes creates categories and a rate mapped to a category and two-let
 
 ### Checks
 
-Run `php tests/finance.test.php` with PDO SQLite for isolated calculation, period, setup and reversal checks, and `node tests/icon-assets.test.js` for icon assets. `node tests/deployment.test.js <disposable-fresh-site-url>` checks installer security without installing. Verify finance access, transactions, tax calculations and host configuration on a disposable copy before deployment. The finance changes have been exercised against SQLite in a PHP-Wasm sandbox; MySQL/MariaDB and Apache still require verification on a real host.
+Run `php tests/finance.test.php` with PDO SQLite for isolated calculation, period, setup and reversal checks, `php tests/admin-sidebar.test.php` for sidebar selection, and `node tests/icon-assets.test.js` for icon assets. An optional browser check for the sidebar is `NODE_PATH=<node_modules-path> CHROME_PATH=<chromium-executable> node tests/admin-sidebar-browser.test.js <installed-url> <admin-email> <password>` with `puppeteer-core` installed outside the repository and finance already initialised. `node tests/deployment.test.js <disposable-fresh-site-url>` checks installer security without installing. Verify finance access, transactions, tax calculations and host configuration on a disposable copy before deployment. The finance changes have been exercised against SQLite in a PHP-Wasm sandbox; MySQL/MariaDB and Apache still require verification on a real host.
 
 
 ## Catalog images, SKUs and brands
@@ -243,12 +245,16 @@ Tests: `php tests/catalog.test.php` uses an in-memory SQLite database. `node tes
 
 Google, Facebook and X buttons are disabled until configured. The first successful sign-in with an unconnected provider creates a separate customer account with no email or password; the customer can add their name and contact email in My Account. They can optionally set a password there within ten minutes of a social sign-in. To connect a provider to an existing marketplace account, sign in to that account first and connect it under My Account using the account password. Connected providers can then be used to sign in or disconnected from the same page. If the customer chooses a provider first rather than linking it, a separate account is created; accounts are not automatically merged. Provider emails are not used for linking, and a provider identity can belong to only one customer. Instagram remains a social link, not a sign-in provider.
 
-On the PHP host enable the cURL extension and set the following environment variables **in the web server/PHP environment**, not in public files or source control:
+On the PHP host enable the cURL extension and configure each provider using **either** PHP/web-server environment variables **or** the private JSON file described below. Never commit credentials or paste them into support requests. Environment settings take priority: if either environment credential is set for a provider, both must be set there; they are not mixed with file credentials. Set these variables in the web server/PHP environment:
 
 - `AMSVA_SOCIAL_BASE_URL`: canonical HTTPS storefront URL, including any installation subdirectory, e.g. `https://shop.example.com/store`. No trailing route, query or fragment. Configure HTTPS throughout; when this is set to HTTPS, the session cookie is Secure (HTTP access will not retain sessions).
 - `AMSVA_SOCIAL_GOOGLE_CLIENT_ID` and `AMSVA_SOCIAL_GOOGLE_CLIENT_SECRET`
 - `AMSVA_SOCIAL_FACEBOOK_CLIENT_ID` and `AMSVA_SOCIAL_FACEBOOK_CLIENT_SECRET`
 - `AMSVA_SOCIAL_X_CLIENT_ID` and `AMSVA_SOCIAL_X_CLIENT_SECRET`
+
+**Shared hosting alternative:** copy `docs/social-config.example.json` to `storage/config/social.json` on the host, then privately enter the canonical HTTPS `base_url` and each provider's `client_id` and `client_secret` in the hosting file manager. Leave unwanted providers blank. This file is ignored by Git and is not included in releases; it must be owned/readable by the PHP user and not readable by other accounts. The web server must deny all access to `storage/config/`; verify that requesting `/storage/config/social.json` returns **403 before adding credentials**. If the hosting panel supports it, store the JSON **outside the web root** instead and point the PHP environment variable `AMSVA_SOCIAL_CONFIG_FILE` at its absolute path. Never put the file in a public assets folder. Restart PHP if your host caches configuration or environment changes.
+
+Run `php tools/social-check.php` on the host to show local configuration status and exact callback URLs without printing credentials. A configured status only confirms local settings; it does **not** verify provider approval, connectivity or a real sign-in. The web PHP process may have a different cURL extension or environment from the CLI. The buttons become available only when the web PHP process has cURL, a valid HTTPS URL and both credentials for the provider. Run `php tests/social-config.test.php`, `php tests/social-auth.test.php` and `php tests/social-provider-mock.test.php` for local regression checks. On a disposable installed copy configured with fake credentials and a fake HTTPS base, `node tests/social-start-http.test.js <disposable-url> <fake-https-base>` tests the redirects and state handling without contacting providers.
 
 Set up a web/confidential OAuth application with each provider and register the exact callback URLs formed by appending `/customer/social/google/callback`, `/customer/social/facebook/callback`, and `/customer/social/x/callback` respectively to the canonical base URL. Configure Google OAuth consent, Meta Facebook Login (Graph API v25.0, `public_profile`) and X OAuth 2.0 (`users.read` and `tweet.read`); provider app review, access level, terms, limits or charges may apply. X needs a confidential client secret. Only configure providers you intend to use. Provider endpoints require outbound HTTPS and valid system CA certificates. The database user must be permitted to create the `customer_social_identities` table and its indexes on first use; no existing customer data is changed. The table holds hashed provider subject IDs, not provider access tokens. Authorization uses a short-lived, single-use session state and PKCE for Google and X. Facebook uses its server-side code flow, app-secret proof and token inspection. Review provider policies and verify each provider end to end on the real HTTPS deployment before enabling for customers. Add appropriate rate limiting for login/link attempts at the web server or edge.
 
@@ -262,4 +268,4 @@ The storefront's desktop and mobile search boxes show up to eight visible produc
 
 Search tests: `php tests/search.test.php` uses in-memory SQLite; `node tests/search-http.test.js <disposable-installed-url> <admin-email> <password>` checks the endpoints and seeded admin tables. For the optional DOM interaction test, install `jsdom` outside the repository and run `NODE_PATH=<node_modules-path> node tests/search-ui.test.js <disposable-installed-url> <admin-email> <password>`. These tests do not replace testing in real browsers or on a MySQL/MariaDB host.
 
-For responsive category navigation, an optional browser test can be run with `NODE_PATH=<node_modules-path> CHROME_PATH=<chromium-executable> node tests/navigation-browser.test.js <installed-storefront-url>`, after installing `puppeteer-core` outside the repository. Use a seeded storefront with enough categories to overflow and at least one child category. The test checks links, resizing, focus, the More dropdown, and the small-screen drawer. To check responsive card images, run `NODE_PATH=<node_modules-path> CHROME_PATH=<chromium-executable> node tests/card-images-browser.test.js <installed-storefront-url> <category-path>` using a category containing products. The same environment can run `node tests/card-widths-browser.test.js <installed-storefront-url> <category-path>` to compare category and product widths at responsive breakpoints, and `node tests/storefront-cards-browser.test.js <disposable-installed-url> <category-path>` to check uniform cards and the cart badge. The latter adds and removes cart items, so use a disposable seeded site with at least two available simple products.
+For responsive category navigation, an optional browser test can be run with `NODE_PATH=<node_modules-path> CHROME_PATH=<chromium-executable> node tests/navigation-browser.test.js <installed-storefront-url>`, after installing `puppeteer-core` outside the repository. Use a seeded storefront with enough categories to overflow and at least one child category. The test checks links, resizing, focus, the More dropdown, and the small-screen drawer. To check responsive card images, run `NODE_PATH=<node_modules-path> CHROME_PATH=<chromium-executable> node tests/card-images-browser.test.js <installed-storefront-url> <category-path>` using a category containing products. The same environment can run `node tests/card-widths-browser.test.js <installed-storefront-url> <category-path>` to compare category and product widths at responsive breakpoints, and `node tests/storefront-cards-browser.test.js <disposable-installed-url> <category-path>` to check uniform cards and the cart badge. The latter adds and removes cart items, so use a disposable seeded site with at least two available simple products. Customer account navigation can be checked with `php tests/account-nav.test.php` and, in a browser, `NODE_PATH=<node_modules-path> CHROME_PATH=<chromium-executable> node tests/account-nav-browser.test.js <installed-storefront-url> <customer-email> <password>`.

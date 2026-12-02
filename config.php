@@ -58,6 +58,8 @@ return [
         'default_locale'  => 'en',
         'default_channel' => 'default',
         'weight_unit'     => 'kg',
+        // Optional merchant contact information shown in the storefront footer.
+        'contact'         => ['address' => '', 'phone' => '', 'email' => ''],
     ],
 
     /*

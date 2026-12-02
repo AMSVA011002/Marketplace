@@ -26,8 +26,10 @@ async function amsva_run() {
         body: '_token=invalid',
     });
     amsva_assert.equal(amsva_invalid.status, 419, 'Installation must reject invalid CSRF tokens');
-    const amsva_private = await fetch(new URL('storage/config/settings.php', amsva_url), { redirect: 'manual' });
-    amsva_assert.equal(amsva_private.status, 403, 'Private config directory must be blocked by the server');
+    for (const amsva_path of ['storage/config/settings.php', 'storage/config/social.json', 'tests/social-config.test.php', 'tools/social-check.php']) {
+        const amsva_private = await fetch(new URL(amsva_path, amsva_url), { redirect: 'manual' });
+        amsva_assert.equal(amsva_private.status, 403, `${amsva_path} must be blocked by the server`);
+    }
     console.log('Fresh-deployment redirect, installer, CSRF, and private-storage checks passed.');
 }
 
