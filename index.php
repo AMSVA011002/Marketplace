@@ -8,6 +8,11 @@
 
 declare(strict_types=1);
 
+if (PHP_VERSION_ID < 80100) {
+    http_response_code(500);
+    exit('AMSVA Marketplace requires PHP 8.1 or newer. Select a newer PHP version in your hosting control panel.');
+}
+
 define('AMSVA_START', microtime(true));
 
 require __DIR__ . '/app/Core/Config.php';
@@ -23,6 +28,14 @@ require __DIR__ . '/app/Controllers/BaseController.php';
 require __DIR__ . '/app/Controllers/ShopController.php';
 require __DIR__ . '/app/Controllers/AdminController.php';
 require __DIR__ . '/app/Controllers/ResourceController.php';
+
+// A fresh deployment has no tables yet. Guide the owner to setup instead of
+// connecting to an uninitialised database and showing a generic 500 error.
+if (! Config::installed()) {
+    header('Cache-Control: no-store');
+    header('Location: ' . Helper::url('/install.php'), true, 302);
+    exit;
+}
 
 $amsva_config = Config::get('app');
 

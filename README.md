@@ -29,7 +29,7 @@ installer.
 
 | | Minimum | Verified with |
 |---|---|---|
-| PHP | 8.1 (PDO + `pdo_sqlite` or `pdo_mysql`, `gd` optional, `mbstring` recommended) | 8.4.28 |
+| PHP | 8.1 (PDO + `pdo_sqlite` or `pdo_mysql`, `gd` optional, `mbstring` recommended) | PHP-Wasm 8.1 and 8.4 (SQLite) |
 | Web server | Apache with `mod_rewrite` (`.htaccess` supplied) or nginx (snippet below) | php-wasm dev server (Apache rules written but not executed in the sandbox) |
 | Database | SQLite 3 (file) **or** MySQL 8 / MariaDB 10.4+ | SQLite |
 
@@ -39,7 +39,7 @@ No Composer, Node, npm or any build tool is required.
 
 1. Upload the repository to your PHP host, enable HTTPS, and make `storage/` writable by PHP (for example, `chmod -R 775 storage`). Protect the installer from other visitors until setup is complete.
 2. For MySQL / MariaDB, create a **new empty database** and database user in your host's control panel first. SQLite needs no database server.
-3. Open `/install.php`. Enter your store name, tagline, timezone, database type and connection details, email sender and delivery method, and a new administrator name, email and password. For SQLite, choose a filename; it is stored in `storage/database/`. MySQL uses host, port, database, username, password and an optional socket.
+3. Open your site's root URL (it redirects to `/install.php` on a fresh installation), or open `/install.php` directly. Enter your store name, tagline, timezone, database type and connection details, email sender and delivery method, and a new administrator name, email and password. For SQLite, choose a filename; it is stored in `storage/database/`. MySQL uses host, port, database, username, password and an optional socket.
 4. Click **Install now**. The installer creates the schema and demo data, saves the settings and locks itself. Sign in at `/admin` with the administrator credentials you entered.
 
 The application supports SQLite and MySQL / MariaDB through PDO; **Microsoft SQL Server is not supported**. The MySQL PDO extension must be enabled on the host. The installer will refuse to install over existing Marketplace tables; use a fresh database instead. After an interrupted installation, remove the incomplete tables or create a new empty database before retrying.
@@ -139,10 +139,13 @@ The installer collects the main deployment settings. Remaining advanced defaults
 
 Checklist:
 
-1. Upload the repository (without `storage/database/*.sqlite`, `storage/sessions/*`, `storage/logs/*` if you clone from git — the installer creates them).
-2. `chmod -R 775 storage`.
-3. Visit `/install.php`, enter the settings and administrator credentials, then click **Install now**.
-4. Verify `app.debug` remains `false` and optionally delete `install.php`.
+1. Upload the repository **including hidden `.htaccess` files** into the hosting document root. Do not upload an existing `storage/installed`, `storage/config/settings.php`, SQLite database, logs or sessions when installing a new site.
+2. Enable Apache `mod_rewrite` and `.htaccess` overrides (`AllowOverride` must permit rewrite and directory-index directives). Configure the host to disable directory listing and permit PHP 8.1+.
+3. Make `storage/` and all its subdirectories writable by the PHP user; for example, `chmod -R 775 storage` if ownership and group are correct. Do not make the directory world-writable.
+4. Visit the site or `/install.php`, enter the settings and administrator credentials, then click **Install now**.
+5. Check that `/storage/config/settings.php` and `/storage/database/` cannot be accessed over HTTP. Verify `app.debug` remains `false` and optionally delete `install.php`.
+
+Set PHP upload limits through your hosting control panel or PHP configuration; this project's `.htaccess` avoids `php_value` and `Options` directives because some shared hosts reject them with HTTP 500.
 
 ### nginx
 ```nginx
@@ -164,12 +167,24 @@ server {
 }
 ```
 
-### Shared hosting without URL rewriting
-The router reads the request path from `REQUEST_URI`; pretty URLs therefore need rewriting. If
-rewriting is impossible, links of the form `/index.php?_route_=/category/electronics` are also
-accepted (`Request::path()` understands `_route_`).
+### URL rewriting is required
+
+The generated links use pretty URLs. Apache must allow the supplied rewrite rules, or nginx must use the equivalent `try_files` configuration above. Although `Request::path()` accepts individual `/index.php?_route_=/...` requests, the site does not generate all links in that format and cannot be reliably hosted without rewriting.
+
+### Troubleshooting hosting
+
+* **HTTP 500 before the installer appears:** select PHP 8.1 or newer, check the hosting PHP/Apache error log, and ensure the host permits the directives in `.htaccess`. Verify the document root points to the uploaded project folder and that hidden files were uploaded.
+* **Installer reports a PHP extension or storage problem:** enable PDO, PDO SQLite or PDO MySQL, JSON, Filter, Ctype and Session in the hosting PHP settings. Ensure the PHP user can write every directory under `storage/`; the installer reports unwritable paths. Enable cookies for the setup session.
+* **Database connection failed:** create a new empty MySQL/MariaDB database and user first, grant that user access, and use the host, port, database name and credentials provided by the host. The SQLite option does not require a database server. SQL Server is not supported.
+* **Installation fails while creating tables or loading data:** check the private PHP error log for an `AMSVA installer` entry. An interrupted installation may leave partial tables; use a new empty database before retrying. Never drop an existing store's tables without a backup.
+* **Home works but other URLs return 404:** enable URL rewriting and confirm the document root and `.htaccess` overrides, or apply the nginx configuration above.
+* **Installer says already installed:** `storage/installed` locks installation. Do not remove it on an existing store; for a new deployment, do not upload runtime files from another installation.
+
+If asking for help, share the hosting provider, PHP version, web server, database type, failing URL and the error text or a **sanitized** log excerpt. Never share passwords, database credentials, application keys or the private configuration file.
 
 ## Verification checklist used in the sandbox
+
+A fresh SQLite install, installer redirect and basic storefront were also exercised on PHP-Wasm 8.1. An optional non-destructive check for a **fresh, disposable** test site is `node tests/deployment.test.js http://127.0.0.1:8083/`; it is a development test, not a deployment dependency. The private-storage check tests the server's configuration and does not prove that a different hosting provider is secure.
 
 Everything below was executed with `curl` against the app running on PHP 8.4 inside the sandbox
 (`curl -b/-c` cookie jars, CSRF token extracted from the `<meta name="amsva-csrf-token">` tag),

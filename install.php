@@ -2,6 +2,11 @@
 /** AMSVA Marketplace — interactive installation, with private persisted settings. */
 declare(strict_types=1);
 
+if (PHP_VERSION_ID < 80100) {
+    http_response_code(500);
+    exit('AMSVA Marketplace requires PHP 8.1 or newer. Select a newer PHP version in your hosting control panel.');
+}
+
 require __DIR__ . '/app/Core/Config.php';
 require __DIR__ . '/app/Core/Db.php';
 require __DIR__ . '/app/Core/Schema.php';
@@ -45,11 +50,35 @@ $amsva_values = $amsva_defaults;
 $amsva_db_password = '';
 $amsva_admin_password = '';
 $amsva_admin_confirmation = '';
+$amsva_preflight_errors = [];
+
+if (! $amsva_installed || ($amsva_can_reinstall && ($amsva_is_cli ? $amsva_reset : true))) {
+    foreach (['pdo', 'json', 'filter', 'ctype'] as $amsva_extension) {
+        if (! extension_loaded($amsva_extension)) {
+            $amsva_preflight_errors[] = 'Required PHP extension is missing: ' . $amsva_extension . '. Enable it in your hosting control panel.';
+        }
+    }
+    if (! $amsva_is_cli && ! extension_loaded('session')) {
+        $amsva_preflight_errors[] = 'Required PHP session extension is missing. Enable it in your hosting control panel.';
+    }
+    $amsva_storage = rtrim((string) Config::get('paths.storage'), '/');
+    foreach (['', 'config', 'database', 'cache', 'logs', 'sessions', 'uploads', 'uploads/product', 'uploads/category', 'uploads/banner'] as $amsva_folder) {
+        $amsva_directory = $amsva_storage . ($amsva_folder === '' ? '' : '/' . $amsva_folder);
+        if ((! is_dir($amsva_directory) && ! @mkdir($amsva_directory, 0775, true)) || ! is_writable($amsva_directory)) {
+            $amsva_preflight_errors[] = 'Make storage/' . $amsva_folder . ' writable by PHP and reload this page.';
+        }
+    }
+}
 
 if (! $amsva_is_cli) {
-    Session::start();
     header('Cache-Control: no-store');
-    if ($amsva_requested && (! $amsva_installed || ($amsva_can_reinstall && $amsva_reset))) {
+    if ((! $amsva_installed || $amsva_can_reinstall) && ! $amsva_preflight_errors) {
+        Session::start();
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            $amsva_preflight_errors[] = 'Could not start a PHP session. Check the PHP session settings and storage/sessions permissions.';
+        }
+    }
+    if ($amsva_requested && ! $amsva_preflight_errors && (! $amsva_installed || ($amsva_can_reinstall && $amsva_reset))) {
         $amsva_token = amsva_install_input($_POST, '_token');
         if ($amsva_token === '' || ! hash_equals(Auth::csrfToken(), $amsva_token)) {
             $amsva_errors[] = 'Your session expired. Refresh this page and try again.';
@@ -70,10 +99,14 @@ if (! $amsva_is_cli) {
             $amsva_values[$amsva_key] = trim($amsva_env);
         }
     }
-    $amsva_db_password = (string) (getenv('AMSVA_DB_PASSWORD') ?: Config::get('db.password', ''));
-    $amsva_admin_password = (string) (getenv('AMSVA_ADMIN_PASSWORD') ?: '');
+    $amsva_env_password = getenv('AMSVA_DB_PASSWORD');
+    $amsva_db_password = $amsva_env_password !== false ? $amsva_env_password : (string) Config::get('db.password', '');
+    $amsva_env_admin_password = getenv('AMSVA_ADMIN_PASSWORD');
+    $amsva_admin_password = $amsva_env_admin_password !== false ? $amsva_env_admin_password : '';
     $amsva_admin_confirmation = $amsva_admin_password;
 }
+
+$amsva_errors = array_merge($amsva_preflight_errors, $amsva_errors);
 
 if ($amsva_requested && (! $amsva_installed || ($amsva_can_reinstall && $amsva_reset)) && ! $amsva_errors) {
     if ($amsva_values['amsva_store_name'] === '' || strlen($amsva_values['amsva_store_name']) > 120 || strlen($amsva_values['amsva_tagline']) > 255) {
@@ -105,8 +138,8 @@ if ($amsva_requested && (! $amsva_installed || ($amsva_can_reinstall && $amsva_r
     if (! in_array($amsva_values['amsva_mail_transport'], ['log', 'mail'], true) || ! filter_var($amsva_values['amsva_mail_from'], FILTER_VALIDATE_EMAIL) || strlen($amsva_values['amsva_mail_from']) > 254 || $amsva_values['amsva_mail_name'] === '' || strlen($amsva_values['amsva_mail_name']) > 120 || preg_match('/[\r\n]/', $amsva_values['amsva_mail_name'])) {
         $amsva_errors[] = 'Enter a valid mail sender name, email address and transport.';
     }
-    if ($amsva_values['amsva_admin_name'] === '' || strlen($amsva_values['amsva_admin_name']) > 120 || ! filter_var($amsva_values['amsva_admin_email'], FILTER_VALIDATE_EMAIL) || strlen($amsva_values['amsva_admin_email']) > 254) {
-        $amsva_errors[] = 'Enter a valid administrator name and email address.';
+    if ($amsva_values['amsva_admin_name'] === '' || strlen($amsva_values['amsva_admin_name']) > 120 || ! filter_var($amsva_values['amsva_admin_email'], FILTER_VALIDATE_EMAIL) || strlen($amsva_values['amsva_admin_email']) > 191) {
+        $amsva_errors[] = 'Enter a valid administrator name and email address (up to 191 bytes).';
     }
     if (strlen($amsva_admin_password) < 12 || strlen($amsva_admin_password) > 72 || $amsva_admin_password !== $amsva_admin_confirmation) {
         $amsva_errors[] = 'Administrator passwords must match and contain 12–72 bytes.';
@@ -115,6 +148,7 @@ if ($amsva_requested && (! $amsva_installed || ($amsva_can_reinstall && $amsva_r
     if (! $amsva_errors) {
         $amsva_lock = null;
         $amsva_pending = null;
+        $amsva_stage = 'preparing installation';
         try {
             $amsva_lock = fopen(Config::storagePath('cache') . '/installer.lock', 'c');
             if (! $amsva_lock || ! flock($amsva_lock, LOCK_EX | LOCK_NB)) {
@@ -132,7 +166,9 @@ if ($amsva_requested && (! $amsva_installed || ($amsva_can_reinstall && $amsva_r
             ];
             Config::configure($amsva_override);
             date_default_timezone_set($amsva_values['amsva_timezone']);
+            $amsva_stage = 'connecting to the database';
             Db::pdo();
+            $amsva_stage = 'checking existing tables';
             if (! $amsva_reset) {
                 $amsva_existing_tables = $amsva_driver === 'mysql'
                     ? Db::select('SELECT TABLE_NAME AS amsva_name FROM information_schema.tables WHERE table_schema = DATABASE()')
@@ -147,6 +183,7 @@ if ($amsva_requested && (! $amsva_installed || ($amsva_can_reinstall && $amsva_r
             if ($amsva_pending === false || file_put_contents($amsva_pending, "<?php\nreturn " . var_export($amsva_override, true) . ";\n", LOCK_EX) === false || ! chmod($amsva_pending, 0600)) {
                 throw new RuntimeException('Cannot write private configuration. Make storage/config writable by PHP.');
             }
+            $amsva_stage = 'creating database tables';
             if ($amsva_reset) {
                 foreach (Schema::dropStatements($amsva_driver) as $amsva_statement) {
                     Db::unprepared($amsva_statement);
@@ -158,7 +195,9 @@ if ($amsva_requested && (! $amsva_installed || ($amsva_can_reinstall && $amsva_r
             foreach (Schema::indexStatements($amsva_driver) as $amsva_statement) {
                 Db::unprepared($amsva_statement);
             }
+            $amsva_stage = 'loading initial store data';
             $amsva_result = Seed::run(['name' => $amsva_values['amsva_admin_name'], 'email' => strtolower($amsva_values['amsva_admin_email']), 'password' => $amsva_admin_password]);
+            $amsva_stage = 'saving configuration';
             if (! rename($amsva_pending, $amsva_config_dir . '/settings.php')) {
                 throw new RuntimeException('Cannot save private configuration. Make storage/config writable by PHP.');
             }
@@ -169,9 +208,19 @@ if ($amsva_requested && (! $amsva_installed || ($amsva_can_reinstall && $amsva_r
             }
             $amsva_ran = true;
         } catch (Throwable $amsva_throwable) {
+            // Keep diagnostics in the server log, not in the public installer.
+            // Redact supplied secrets even if a driver includes them in its error.
+            $amsva_cause = $amsva_throwable->getPrevious() ?? $amsva_throwable;
+            $amsva_log_message = $amsva_cause->getMessage();
+            foreach ([$amsva_db_password, $amsva_admin_password] as $amsva_secret) {
+                if ($amsva_secret !== '') {
+                    $amsva_log_message = str_replace($amsva_secret, '[redacted]', $amsva_log_message);
+                }
+            }
+            error_log('AMSVA installer (' . $amsva_stage . '): ' . $amsva_log_message);
             $amsva_errors[] = $amsva_throwable instanceof RuntimeException && ! ($amsva_throwable instanceof PDOException)
                 ? $amsva_throwable->getMessage()
-                : 'Installation failed. Check the PHP error log and database permissions; use a new empty database before retrying.';
+                : 'Installation failed while ' . $amsva_stage . '. Check the PHP error log and database permissions; use a new empty database before retrying.';
         } finally {
             if (is_string($amsva_pending) && is_file($amsva_pending)) {
                 unlink($amsva_pending);
@@ -224,7 +273,7 @@ if ($amsva_is_cli) {
     <?php elseif ($amsva_installed && ! $amsva_can_reinstall): ?>
         <div class="alert alert-warning">The application is already installed and the installer is locked.</div>
     <?php endif; ?>
-    <?php if (! $amsva_ran && (! $amsva_installed || $amsva_can_reinstall)): ?>
+    <?php if (! $amsva_ran && ! $amsva_preflight_errors && (! $amsva_installed || $amsva_can_reinstall)): ?>
     <form method="post" autocomplete="off">
         <?= Auth::csrfField() ?>
         <section class="amsva-install-section"><h2 class="h5">Store details</h2><div class="row g-3">
