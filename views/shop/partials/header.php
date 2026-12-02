@@ -51,11 +51,11 @@ $amsva_search_query = Request::string('query');
                     </a>
                 </div>
 
-                <nav class="amsva-nav d-none d-xl-flex" aria-label="Categories">
-                    <?php foreach ($amsva_categories as $amsva_category): ?>
+                <nav class="amsva-nav d-none d-xl-flex" aria-label="Categories" data-amsva-priority-nav>
+                    <?php foreach ($amsva_categories as $amsva_index => $amsva_category): ?>
                         <?php $amsva_children = $amsva_child_map[(int) $amsva_category['id']] ?? []; ?>
-                        <?php if (count($amsva_children) > 0): ?>
-                            <div class="dropdown">
+                        <div class="amsva-nav-item <?= count($amsva_children) > 0 ? 'dropdown' : '' ?>" data-amsva-nav-item="<?= (int) $amsva_index ?>">
+                            <?php if (count($amsva_children) > 0): ?>
                                 <a class="amsva-nav-link <?= $amsva_current_path === '/category/' . $amsva_category['slug'] ? 'is-active' : '' ?>"
                                    href="<?= View::e($amsva_base_url) ?>category/<?= View::e($amsva_category['slug']) ?>"
                                    role="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -68,14 +68,28 @@ $amsva_search_query = Request::string('query');
                                     <div class="dropdown-divider"></div>
                                     <a href="<?= View::e($amsva_base_url) ?>category/<?= View::e($amsva_category['slug']) ?>"><strong>View all <?= View::e($amsva_category['name']) ?></strong></a>
                                 </div>
-                            </div>
-                        <?php else: ?>
-                            <a class="amsva-nav-link <?= $amsva_current_path === '/category/' . $amsva_category['slug'] ? 'is-active' : '' ?>"
-                               href="<?= View::e($amsva_base_url) ?>category/<?= View::e($amsva_category['slug']) ?>">
-                                <?= View::e($amsva_category['name']) ?>
-                            </a>
-                        <?php endif; ?>
+                            <?php else: ?>
+                                <a class="amsva-nav-link <?= $amsva_current_path === '/category/' . $amsva_category['slug'] ? 'is-active' : '' ?>"
+                                   href="<?= View::e($amsva_base_url) ?>category/<?= View::e($amsva_category['slug']) ?>">
+                                    <?= View::e($amsva_category['name']) ?>
+                                </a>
+                            <?php endif; ?>
+                        </div>
                     <?php endforeach; ?>
+                    <div class="dropdown amsva-nav-more" data-amsva-nav-more hidden>
+                        <button class="amsva-nav-link amsva-nav-more-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                        <div class="amsva-mega dropdown-menu dropdown-menu-end" aria-label="More categories">
+                            <?php foreach ($amsva_categories as $amsva_index => $amsva_category): ?>
+                                <?php $amsva_children = $amsva_child_map[(int) $amsva_category['id']] ?? []; ?>
+                                <div class="amsva-nav-more-group" data-amsva-nav-overflow="<?= (int) $amsva_index ?>" hidden>
+                                    <a class="dropdown-item amsva-nav-more-parent" href="<?= View::e($amsva_base_url) ?>category/<?= View::e($amsva_category['slug']) ?>"><?= View::e($amsva_category['name']) ?></a>
+                                    <?php foreach ($amsva_children as $amsva_child): ?>
+                                        <a class="dropdown-item amsva-nav-more-child" href="<?= View::e($amsva_base_url) ?>category/<?= View::e($amsva_child['slug']) ?>"><?= View::e($amsva_child['name']) ?></a>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
                 </nav>
 
                 <form class="amsva-search d-none d-lg-block" data-amsva-search-suggest action="<?= View::e($amsva_base_url) ?>search" method="get" role="search">
@@ -125,7 +139,7 @@ $amsva_search_query = Request::string('query');
                        data-bs-toggle="offcanvas" data-bs-target="#amsvaMiniCart" aria-controls="amsvaMiniCart">
                         <i class="bi bi-bag"></i>
                         <span class="d-none d-lg-inline">Cart</span>
-                        <span class="amsva-cart-badge" data-amsva-cart-count><?= (int) $amsva_cart_count ?></span>
+                        <span class="amsva-cart-badge" data-amsva-cart-count<?= (int) $amsva_cart_count > 0 ? '' : ' hidden' ?>><?= (int) $amsva_cart_count ?></span>
                     </a>
                 </div>
             </div>

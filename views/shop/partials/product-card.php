@@ -26,44 +26,50 @@ $amsva_wishlist_ids = $amsva_wishlist_ids ?? [];
 ?>
 <article class="amsva-product-card <?= $amsva_mode === 'list' ? 'is-list' : '' ?>">
     <div class="amsva-product-media">
-        <a href="<?= View::e($amsva_url) ?>" aria-label="<?= View::e($amsva_product['name']) ?>">
+        <a class="amsva-product-image" href="<?= View::e($amsva_url) ?>" aria-label="<?= View::e($amsva_product['name']) ?>">
             <img src="<?= View::e(Helper::upload($amsva_image, 'img/placeholder.png')) ?>"
                  alt="<?= View::e($amsva_product['name']) ?>" loading="lazy" width="600" height="600">
         </a>
 
-        <?php if ($amsva_on_sale): ?>
-            <span class="amsva-badge-sale">Sale<?php if ($amsva_discount > 0): ?> −<?= (int) $amsva_discount ?>%<?php endif; ?></span>
-        <?php elseif (! empty($amsva_product['new'])): ?>
-            <span class="amsva-badge-new">New</span>
-        <?php endif; ?>
+        <div class="amsva-product-media-details">
+            <div class="amsva-product-badges">
+                <?php if ($amsva_on_sale): ?>
+                    <span class="amsva-badge-sale">Sale<?php if ($amsva_discount > 0): ?> −<?= (int) $amsva_discount ?>%<?php endif; ?></span>
+                <?php elseif (! empty($amsva_product['new'])): ?>
+                    <span class="amsva-badge-new">New</span>
+                <?php endif; ?>
 
-        <?php if (! empty($amsva_product['featured'])): ?>
-            <span class="amsva-badge-new" style="top:44px;background:#40994A">Featured</span>
-        <?php endif; ?>
+                <?php if (! empty($amsva_product['featured'])): ?>
+                    <span class="amsva-badge-new amsva-badge-featured">Featured</span>
+                <?php endif; ?>
+            </div>
 
-        <div class="amsva-product-actions">
-            <button type="button" class="amsva-icon-btn <?= in_array($amsva_product_id, $amsva_wishlist_ids, true) ? 'is-active' : '' ?>"
-                    data-amsva-wishlist="<?= $amsva_product_id ?>" aria-label="Add to wishlist">
-                <i class="bi <?= in_array($amsva_product_id, $amsva_wishlist_ids, true) ? 'bi-heart-fill' : 'bi-heart' ?>"></i>
-            </button>
-            <button type="button" class="amsva-icon-btn" data-amsva-compare="<?= $amsva_product_id ?>" aria-label="Add to compare">
-                <i class="bi bi-arrow-left-right"></i>
-            </button>
-            <button type="button" class="amsva-icon-btn" aria-label="Quick view" onclick="window.location.href='<?= View::e($amsva_url) ?>'">
-                <i class="bi bi-eye"></i>
-            </button>
+            <div class="amsva-product-actions">
+                <button type="button" class="amsva-icon-btn <?= in_array($amsva_product_id, $amsva_wishlist_ids, true) ? 'is-active' : '' ?>"
+                        data-amsva-wishlist="<?= $amsva_product_id ?>" aria-label="Add to wishlist">
+                    <i class="bi <?= in_array($amsva_product_id, $amsva_wishlist_ids, true) ? 'bi-heart-fill' : 'bi-heart' ?>"></i>
+                </button>
+                <button type="button" class="amsva-icon-btn" data-amsva-compare="<?= $amsva_product_id ?>" aria-label="Add to compare">
+                    <i class="bi bi-arrow-left-right"></i>
+                </button>
+                <button type="button" class="amsva-icon-btn" aria-label="Quick view" onclick="window.location.href='<?= View::e($amsva_url) ?>'">
+                    <i class="bi bi-eye"></i>
+                </button>
+            </div>
+
         </div>
+    </div>
 
+    <div class="amsva-product-body">
         <?php if (($amsva_rating['total'] ?? 0) > 0): ?>
             <span class="amsva-product-rating">
                 <i class="bi bi-star-fill" style="color:#F5B301"></i>
                 <?= View::e(number_format((float) $amsva_rating['average'], 1)) ?>
                 <span class="text-muted">(<?= (int) $amsva_rating['total'] ?>)</span>
             </span>
+        <?php else: ?>
+            <span class="amsva-product-rating amsva-card-placeholder" aria-hidden="true">&nbsp;</span>
         <?php endif; ?>
-    </div>
-
-    <div class="amsva-product-body">
         <div class="amsva-product-sku"><?= View::e($amsva_product['sku']) ?></div>
         <h3 class="amsva-product-name">
             <a href="<?= View::e($amsva_url) ?>"><?= View::e($amsva_product['name']) ?></a>
@@ -75,6 +81,8 @@ $amsva_wishlist_ids = $amsva_wishlist_ids ?? [];
 
         <?php if ($amsva_qty <= 0): ?>
             <div class="amsva-stock-out">Out of stock</div>
+        <?php else: ?>
+            <div class="amsva-stock-out amsva-card-placeholder" aria-hidden="true">&nbsp;</div>
         <?php endif; ?>
 
         <div class="amsva-product-price">

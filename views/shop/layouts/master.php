@@ -28,6 +28,7 @@ $amsva_current_path     = Request::path();
     <link rel="stylesheet" href="<?= View::e(Helper::asset('vendor/bootstrap/css/bootstrap.min.css')) ?>">
     <link rel="stylesheet" href="<?= View::e(Helper::asset('vendor/bootstrap-icons/css/bootstrap-icons.min.css?v=1.13.2-amsva1')) ?>">
     <link rel="stylesheet" href="<?= View::e(Helper::asset('css/shop.css') . '?v=' . (string) @filemtime(Config::rootPath() . '/assets/css/shop.css')) ?>">
+    <noscript><style>@media (min-width: 1200px) { .amsva-header-inner { flex-wrap: wrap; } .amsva-header-inner .amsva-nav { order: 3; flex: 1 0 100%; flex-wrap: wrap; } }</style></noscript>
     <link rel="icon" type="image/svg+xml" href="<?= View::e(Helper::asset('img/favicon.svg')) ?>">
 </head>
 <body class="shop-body">
