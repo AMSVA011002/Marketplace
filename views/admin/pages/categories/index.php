@@ -37,7 +37,7 @@ $amsva_product_counts = $amsva_product_counts ?? [];
                         <td class="amsva-cell-muted"><?= (int) $amsva_category['id'] ?></td>
                         <td>
                             <div class="d-flex align-items-center gap-2" style="padding-left: <?= (int) $amsva_category['amsva_depth'] * 22 ?>px">
-                                <?php if ((int) $amsva_category['amsva_depth'] > 0): ?><i class="bi bi-corner-down-right" style="color:#9CA3AF;font-size:13px"></i><?php endif; ?>
+                                <?php if ((int) $amsva_category['amsva_depth'] > 0): ?><i class="bi bi-arrow-return-right" style="color:#9CA3AF;font-size:13px"></i><?php endif; ?>
                                 <?php if (! empty($amsva_category['image'])): ?>
                                     <img class="amsva-cell-thumb" style="width:34px;height:34px" src="<?= View::e(Helper::upload((string) $amsva_category['image'], 'img/placeholder.png')) ?>" alt="" width="34" height="34">
                                 <?php else: ?>
