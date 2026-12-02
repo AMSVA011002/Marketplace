@@ -95,8 +95,10 @@ $amsva_card_args = [
         <div class="amsva-cat-grid">
             <?php foreach (($amsva_categories ?? []) as $amsva_category): ?>
                 <a class="amsva-cat-card" href="<?= View::e($amsva_base_url . 'category/' . $amsva_category['slug']) ?>">
-                    <img src="<?= View::e(Helper::upload((string) ($amsva_category['image'] ?? ''), 'img/placeholder.png')) ?>"
-                         alt="<?= View::e($amsva_category['name']) ?>" loading="lazy" width="600" height="400">
+                    <span class="amsva-cat-card-media">
+                        <img src="<?= View::e(Helper::upload((string) ($amsva_category['image'] ?? ''), 'img/placeholder.png')) ?>"
+                             alt="<?= View::e($amsva_category['name']) ?>" loading="lazy" width="600" height="400">
+                    </span>
                     <div class="amsva-cat-card-body">
                         <div class="amsva-cat-card-title"><?= View::e($amsva_category['name']) ?></div>
                         <div class="amsva-cat-card-sub">

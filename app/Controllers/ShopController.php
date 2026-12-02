@@ -404,14 +404,16 @@ class ShopController extends BaseController
         $amsva_qty     = Request::float('qty', 0);
         $amsva_result  = Cart::updateItem($amsva_item_id, $amsva_qty);
 
-        $this->respond((bool) $amsva_result['ok'], (string) $amsva_result['message'], '/cart');
+        $this->respond((bool) $amsva_result['ok'], (string) $amsva_result['message'], '/cart',
+            ['cart_count' => Cart::itemsCount(), 'cart_total' => Helper::money(Cart::grandTotal())]);
     }
 
     public function removeFromCart(array $amsva_params = []): void
     {
         $amsva_result = Cart::removeItem(Request::integer('item_id'));
 
-        $this->respond(true, (string) $amsva_result['message'], '/cart');
+        $this->respond(true, (string) $amsva_result['message'], '/cart',
+            ['cart_count' => Cart::itemsCount(), 'cart_total' => Helper::money(Cart::grandTotal())]);
     }
 
     public function clearCart(array $amsva_params = []): void
