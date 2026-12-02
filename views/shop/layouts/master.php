@@ -26,7 +26,7 @@ $amsva_current_path     = Request::path();
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= View::e(Helper::asset('vendor/bootstrap/css/bootstrap.min.css')) ?>">
-    <link rel="stylesheet" href="<?= View::e(Helper::asset('vendor/bootstrap-icons/css/bootstrap-icons.min.css')) ?>">
+    <link rel="stylesheet" href="<?= View::e(Helper::asset('vendor/bootstrap-icons/css/bootstrap-icons.min.css?v=1.13.2-amsva1')) ?>">
     <link rel="stylesheet" href="<?= View::e(Helper::asset('css/shop.css')) ?>">
     <link rel="icon" type="image/svg+xml" href="<?= View::e(Helper::asset('img/favicon.svg')) ?>">
 </head>
