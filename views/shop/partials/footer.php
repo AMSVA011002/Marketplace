@@ -10,39 +10,43 @@
 $amsva_footer_links = [
     [
         'title' => 'Shop',
-        'links' => array_map(static fn ($amsva_category) => [
+        'links' => array_merge(array_map(static fn ($amsva_category) => [
             'label' => (string) $amsva_category['name'],
             'url'   => '/category/' . $amsva_category['slug'],
-        ], array_slice($amsva_categories, 0, 6)),
+        ], array_slice($amsva_categories, 0, 6)), [
+            ['label' => 'Search', 'url' => '/search'],
+            ['label' => 'Compare', 'url' => '/compare'],
+        ]),
     ],
     [
-        'title' => 'Customer Service',
+        'title' => 'Help',
         'links' => [
-            ['label' => 'Contact Us',       'url' => '/contact-us'],
-            ['label' => 'Return Policy',    'url' => '/page/return-policy'],
-            ['label' => 'Privacy Policy',   'url' => '/page/privacy-policy'],
-            ['label' => 'Terms & Conditions','url' => '/page/terms-conditions'],
-        ],
-    ],
-    [
-        'title' => 'My Account',
-        'links' => [
-            ['label' => 'My Account',   'url' => '/customer/account'],
-            ['label' => 'My Orders',    'url' => '/customer/account/orders'],
-            ['label' => 'Address Book', 'url' => '/customer/account/addresses'],
-            ['label' => 'Wishlist',     'url' => '/customer/account/wishlist'],
-            ['label' => 'Compare',      'url' => '/compare'],
+            ['label' => 'Contact Us',        'url' => '/contact-us'],
+            ['label' => 'Return Policy',     'url' => '/page/return-policy'],
+            ['label' => 'Privacy Policy',    'url' => '/page/privacy-policy'],
+            ['label' => 'Terms & Conditions', 'url' => '/page/terms-conditions'],
         ],
     ],
     [
         'title' => 'Company',
         'links' => [
-            ['label' => 'About Us', 'url' => '/page/about-us'],
-            ['label' => 'Admin Panel', 'url' => '/admin'],
-            ['label' => 'Search', 'url' => '/search'],
+            ['label' => 'About Us',     'url' => '/page/about-us'],
+            ['label' => 'My Account',   'url' => '/customer/account'],
+            ['label' => 'My Orders',    'url' => '/customer/account/orders'],
+            ['label' => 'Address Book', 'url' => '/customer/account/addresses'],
+            ['label' => 'Wishlist',     'url' => '/customer/account/wishlist'],
+            ['label' => 'Admin Panel',  'url' => '/admin'],
         ],
     ],
 ];
+
+// Store contact details are optional and must be configured by the merchant.
+$amsva_contact_address = trim((string) Config::get('store.contact.address', ''));
+$amsva_contact_phone = trim((string) Config::get('store.contact.phone', ''));
+$amsva_contact_email = trim((string) Config::get('store.contact.email', ''));
+$amsva_phone_link = preg_replace('/[^0-9+]/', '', $amsva_contact_phone) ?? '';
+$amsva_valid_phone = preg_match('/^\+?[0-9]{3,20}$/', $amsva_phone_link) === 1;
+$amsva_valid_email = filter_var($amsva_contact_email, FILTER_VALIDATE_EMAIL) !== false;
 ?>
 <footer class="amsva-footer">
     <div class="amsva-container">
@@ -50,6 +54,20 @@ $amsva_footer_links = [
             <div class="amsva-footer-brand">
                 <a class="amsva-logo" href="<?= View::e($amsva_base_url) ?>"><img src="<?= View::e(Helper::asset('img/logo.svg')) ?>" alt="AMSVA Marketplace" width="131" height="29"></a>
                 <p>Discover great products, thoughtful service and everyday inspiration at <?= View::e((string) Config::get('app.name', 'AMSVA Marketplace')) ?>.</p>
+                <ul class="amsva-footer-contact" aria-label="Store contact information">
+                    <?php if ($amsva_contact_address !== ''): ?>
+                        <li><i class="bi bi-geo-alt" aria-hidden="true"></i><span><?= View::e($amsva_contact_address) ?></span></li>
+                    <?php endif; ?>
+                    <?php if ($amsva_contact_phone !== ''): ?>
+                        <li><i class="bi bi-telephone" aria-hidden="true"></i><?php if ($amsva_valid_phone): ?><a href="tel:<?= View::e($amsva_phone_link) ?>"><?= View::e($amsva_contact_phone) ?></a><?php else: ?><span><?= View::e($amsva_contact_phone) ?></span><?php endif; ?></li>
+                    <?php endif; ?>
+                    <?php if ($amsva_contact_email !== ''): ?>
+                        <li><i class="bi bi-envelope" aria-hidden="true"></i><?php if ($amsva_valid_email): ?><a href="mailto:<?= View::e($amsva_contact_email) ?>"><?= View::e($amsva_contact_email) ?></a><?php else: ?><span><?= View::e($amsva_contact_email) ?></span><?php endif; ?></li>
+                    <?php endif; ?>
+                    <?php if ($amsva_contact_address === '' && $amsva_contact_phone === '' && $amsva_contact_email === ''): ?>
+                        <li><i class="bi bi-envelope" aria-hidden="true"></i><a href="<?= View::e($amsva_base_url) ?>contact-us">Contact Us</a></li>
+                    <?php endif; ?>
+                </ul>
                 <div class="amsva-social" aria-label="Social media">
                     <a href="#" aria-label="Facebook" class="amsva-social-facebook"><img src="<?= View::e(Helper::asset('img/social/facebook.svg')) ?>" alt="" width="20" height="20"></a>
                     <a href="#" aria-label="X" class="amsva-social-x"><img src="<?= View::e(Helper::asset('img/social/x.svg')) ?>" alt="" width="20" height="20"></a>

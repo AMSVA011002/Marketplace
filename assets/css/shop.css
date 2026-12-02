@@ -544,15 +544,22 @@ select.form-amsva-control { appearance: none; background-image: url("data:image/
 .amsva-auth-alt a { font-weight: 500; }
 
 /* ---------------------------------------------------------------- footer */
-.amsva-footer { background: var(--amsva-light); margin-top: 64px; border-top: 1px solid var(--amsva-border); }
-.amsva-footer-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 7vw, 100px); padding: 54px 0 24px; }
-.amsva-footer-brand p { font-size: 14px; color: var(--amsva-muted); margin: 18px 0; max-width: 320px; line-height: 1.8; }
-.amsva-footer h4 { font-size: 13px; font-weight: 600; color: var(--amsva-navy); text-transform: uppercase; letter-spacing: .7px; margin-bottom: 14px; }
-.amsva-footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 26px; }
-.amsva-footer-links section { width: 100%; }
-.amsva-footer ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 9px 22px; }
-.amsva-footer li a { font-size: 13.5px; color: var(--amsva-text); }
-.amsva-footer li a:hover { color: var(--amsva-navy); text-decoration: underline; }
+.amsva-footer { background: #f7f8fa; margin-top: 64px; border-top: 1px solid var(--amsva-border); }
+.amsva-footer-main { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 2.2fr); gap: clamp(30px, 5vw, 72px); align-items: start; padding: 54px 0 24px; }
+.amsva-footer-brand { min-width: 0; }
+.amsva-footer-brand p { font-size: 14px; color: var(--amsva-muted); margin: 22px 0 16px; max-width: 440px; line-height: 1.8; }
+.amsva-footer h4 { font-size: 13px; font-weight: 600; color: var(--amsva-navy); text-transform: uppercase; letter-spacing: .7px; margin: 0 0 20px; }
+.amsva-footer-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 3vw, 44px); align-items: start; }
+.amsva-footer-links section { min-width: 0; }
+.amsva-footer-links ul, .amsva-footer-contact { list-style: none; padding: 0; margin: 0; }
+.amsva-footer-links ul { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.amsva-footer-links li, .amsva-footer-contact li { min-width: 0; overflow-wrap: anywhere; }
+.amsva-footer-links li a, .amsva-footer-contact { font-size: 13.5px; color: var(--amsva-text); }
+.amsva-footer-links a:hover, .amsva-footer-contact a:hover { color: var(--amsva-navy); text-decoration: underline; }
+.amsva-footer-contact { display: flex; flex-direction: column; gap: 7px; margin: 0 0 20px; }
+.amsva-footer-contact li { display: flex; align-items: flex-start; gap: 10px; }
+.amsva-footer-contact i { color: var(--amsva-green); flex: 0 0 17px; font-size: 16px; }
+.amsva-footer-contact a { color: inherit; }
 .amsva-footer-bottom { border-top: 1px solid var(--amsva-border); padding-block: 20px; display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--amsva-muted); }
 .amsva-social { display: flex; align-items: center; gap: 10px; }
 .amsva-social a { width: 38px; height: 38px; border-radius: 50%; background: #fff; border: 1px solid var(--amsva-border); display: flex; align-items: center; justify-content: center; transition: transform .2s, box-shadow .2s; }
@@ -572,6 +579,7 @@ select.form-amsva-control { appearance: none; background-image: url("data:image/
     .amsva-footer-links { gap: 22px; }
     .amsva-footer-bottom { justify-content: center; text-align: center; }
 }
+@media (max-width: 575.98px) { .amsva-footer-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 400px) { .amsva-newsletter { flex-direction: column; } .amsva-newsletter button { width: 100%; } }
 
 /* ------------------------------------------------------------ mini cart */

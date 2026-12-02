@@ -14,7 +14,7 @@ DirectoryIndex index.php
     RewriteEngine On
 
     # 1. Never serve sources, configuration or private storage over HTTP.
-    RewriteRule ^(app|database|views)(/|$) - [F,L]
+    RewriteRule ^(app|database|views|tests|tools)(/|$) - [F,L]
     RewriteRule ^config\.php$ - [F,L]
     RewriteRule ^storage/(config|database|logs|sessions|cache)(/|$) - [F,L]
 

@@ -11,10 +11,10 @@ $amsva_base_url = $amsva_base_url ?? Helper::url('/');
 $amsva_current  = trim((string) ($amsva_current ?? Request::path()), '/');
 $amsva_admin    = $amsva_admin ?? Auth::admin();
 
-$amsva_is_active = static function (string $amsva_path) use ($amsva_current): bool {
+$amsva_is_active = static function (string $amsva_path, bool $amsva_exact = false) use ($amsva_current): bool {
     $amsva_path = trim($amsva_path, '/');
 
-    return $amsva_current === $amsva_path || str_starts_with($amsva_current, $amsva_path . '/');
+    return $amsva_current === $amsva_path || (! $amsva_exact && str_starts_with($amsva_current, $amsva_path . '/'));
 };
 
 $amsva_has_active = static function (array $amsva_paths) use ($amsva_is_active): bool {
@@ -78,7 +78,7 @@ $amsva_menu = [
 
 if (Auth::financeAccess()) {
     $amsva_finance_menu = [
-        ['type' => 'link', 'label' => 'Finance overview', 'icon' => 'bi-graph-up-arrow', 'path' => 'admin/finance'],
+        ['type' => 'link', 'label' => 'Finance overview', 'icon' => 'bi-graph-up-arrow', 'path' => 'admin/finance', 'exact' => true],
         ['type' => 'link', 'label' => 'Cash & purchases', 'icon' => 'bi-journal-text', 'path' => 'admin/finance/entries'],
         ['type' => 'link', 'label' => 'Taxes', 'icon' => 'bi-percent', 'path' => 'admin/finance/taxes'],
     ];
@@ -106,7 +106,8 @@ $amsva_render_items = static function (array $amsva_items) use ($amsva_base_url,
         <?php foreach ($amsva_menu as $amsva_entry): ?>
             <?php if ($amsva_entry['type'] === 'link'): ?>
                 <div class="amsva-nav-item">
-                    <a class="amsva-nav-link <?= $amsva_is_active($amsva_entry['path']) ? 'is-active' : '' ?>" href="<?= View::e($amsva_base_url . $amsva_entry['path']) ?>">
+                    <?php $amsva_active = $amsva_is_active($amsva_entry['path'], $amsva_entry['exact'] ?? false); ?>
+                    <a class="amsva-nav-link <?= $amsva_active ? 'is-active' : '' ?>" href="<?= View::e($amsva_base_url . $amsva_entry['path']) ?>"<?= $amsva_active && $amsva_current === trim($amsva_entry['path'], '/') ? ' aria-current="page"' : '' ?>>
                         <i class="bi <?= View::e($amsva_entry['icon']) ?>"></i> <?= View::e($amsva_entry['label']) ?>
                     </a>
                 </div>

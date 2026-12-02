@@ -225,7 +225,8 @@ final class Session
             'path'     => '/',
             'httponly' => true,
             // Social sign-in requires HTTPS; never transmit its session cookie over HTTP.
-            'secure'   => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || str_starts_with((string) getenv('AMSVA_SOCIAL_BASE_URL'), 'https://'),
+            'secure'   => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || (class_exists('SocialAuth', false) && SocialAuth::baseUrl() !== null),
             'samesite' => 'Lax',
         ]);
 
