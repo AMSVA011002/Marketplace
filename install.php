@@ -1,14 +1,5 @@
 <?php
-/**
- * AMSVA Marketplace — Installer.
- *
- * Creates the database schema, seeds the demo catalogue and writes the
- * "installed" marker. Works from the browser and from the command line:
- *
- *     php install.php            # install using config.php
- *     php install.php --reset    # drop every table first
- */
-
+/** AMSVA Marketplace — interactive installation, with private persisted settings. */
 declare(strict_types=1);
 
 require __DIR__ . '/app/Core/Config.php';
@@ -17,69 +8,192 @@ require __DIR__ . '/app/Core/Schema.php';
 require __DIR__ . '/app/Core/Http.php';
 require __DIR__ . '/app/Core/Router.php';
 require __DIR__ . '/app/Core/Support.php';
+require __DIR__ . '/app/Core/Auth.php';
 require __DIR__ . '/database/Seed.php';
 
-$amsva_is_cli = PHP_SAPI === 'cli';
-$amsva_reset  = $amsva_is_cli && in_array('--reset', $argv ?? [], true);
-
-/* A destructive re-install over HTTP is only possible when explicitly enabled
-   in config.php (app.allow_reinstall). The CLI keeps --reset for development. */
-$amsva_can_reinstall = $amsva_is_cli || (bool) Config::get('app.allow_reinstall', false);
-
-if (! $amsva_is_cli && $_SERVER['REQUEST_METHOD'] === 'POST' && $amsva_can_reinstall) {
-    $amsva_reset = isset($_POST['amsva_reset']);
+function amsva_install_input(array $amsva_source, string $amsva_key, string $amsva_default = ''): string
+{
+    $amsva_value = $amsva_source[$amsva_key] ?? $amsva_default;
+    return is_string($amsva_value) ? $amsva_value : '';
 }
 
-$amsva_driver = (string) Config::get('db.driver', 'sqlite');
+$amsva_is_cli = PHP_SAPI === 'cli';
+$amsva_can_reinstall = $amsva_is_cli || (bool) Config::get('app.allow_reinstall', false);
+$amsva_installed = Config::installed();
+$amsva_reset = $amsva_is_cli ? in_array('--reset', $argv ?? [], true) : (! empty($_POST['amsva_reset']) && $amsva_can_reinstall);
+$amsva_requested = $amsva_is_cli || ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 $amsva_errors = [];
-$amsva_result  = null;
-$amsva_ran     = false;
+$amsva_result = null;
+$amsva_ran = false;
+$amsva_defaults = [
+    'amsva_store_name' => (string) Config::get('app.name', 'Marketplace'),
+    'amsva_tagline' => (string) Config::get('app.tagline', ''),
+    'amsva_timezone' => (string) Config::get('app.timezone', 'UTC'),
+    'amsva_driver' => (string) Config::get('db.driver', 'sqlite'),
+    'amsva_sqlite_file' => basename((string) Config::get('db.sqlite')),
+    'amsva_db_host' => (string) Config::get('db.host', '127.0.0.1'),
+    'amsva_db_port' => (string) Config::get('db.port', 3306),
+    'amsva_db_name' => (string) Config::get('db.database', ''),
+    'amsva_db_user' => (string) Config::get('db.username', ''),
+    'amsva_db_socket' => (string) Config::get('db.socket', ''),
+    'amsva_mail_transport' => (string) Config::get('mail.transport', 'log'),
+    'amsva_mail_from' => (string) Config::get('mail.from.address', ''),
+    'amsva_mail_name' => (string) Config::get('mail.from.name', ''),
+    'amsva_admin_name' => '', 'amsva_admin_email' => '',
+];
+$amsva_values = $amsva_defaults;
+$amsva_db_password = '';
+$amsva_admin_password = '';
+$amsva_admin_confirmation = '';
 
-$amsva_requested = $amsva_is_cli || $_SERVER['REQUEST_METHOD'] === 'POST';
+if (! $amsva_is_cli) {
+    Session::start();
+    header('Cache-Control: no-store');
+    if ($amsva_requested && (! $amsva_installed || ($amsva_can_reinstall && $amsva_reset))) {
+        $amsva_token = amsva_install_input($_POST, '_token');
+        if ($amsva_token === '' || ! hash_equals(Auth::csrfToken(), $amsva_token)) {
+            $amsva_errors[] = 'Your session expired. Refresh this page and try again.';
+            http_response_code(419);
+        }
+        foreach ($amsva_defaults as $amsva_key => $amsva_default) {
+            $amsva_values[$amsva_key] = trim(amsva_install_input($_POST, $amsva_key, $amsva_default));
+        }
+        $amsva_db_password = amsva_install_input($_POST, 'amsva_db_password');
+        $amsva_admin_password = amsva_install_input($_POST, 'amsva_admin_password');
+        $amsva_admin_confirmation = amsva_install_input($_POST, 'amsva_admin_confirmation');
+    }
+} else {
+    // Environment variables let CLI installations avoid exposing passwords in arguments.
+    foreach ($amsva_defaults as $amsva_key => $amsva_default) {
+        $amsva_env = getenv(strtoupper($amsva_key));
+        if ($amsva_env !== false) {
+            $amsva_values[$amsva_key] = trim($amsva_env);
+        }
+    }
+    $amsva_db_password = (string) (getenv('AMSVA_DB_PASSWORD') ?: Config::get('db.password', ''));
+    $amsva_admin_password = (string) (getenv('AMSVA_ADMIN_PASSWORD') ?: '');
+    $amsva_admin_confirmation = $amsva_admin_password;
+}
 
-if ($amsva_requested && (Config::installed() === false || ($amsva_reset && $amsva_can_reinstall))) {
-    try {
-        if ($amsva_reset) {
-            foreach (Schema::dropStatements($amsva_driver) as $amsva_statement) {
-                Db::unprepared($amsva_statement);
+if ($amsva_requested && (! $amsva_installed || ($amsva_can_reinstall && $amsva_reset)) && ! $amsva_errors) {
+    if ($amsva_values['amsva_store_name'] === '' || strlen($amsva_values['amsva_store_name']) > 120 || strlen($amsva_values['amsva_tagline']) > 255) {
+        $amsva_errors[] = 'Enter a store name (up to 120 characters) and a tagline of at most 255 characters.';
+    }
+    if (! in_array($amsva_values['amsva_timezone'], timezone_identifiers_list(DateTimeZone::ALL_WITH_BC), true)) {
+        $amsva_errors[] = 'Choose a valid PHP timezone.';
+    }
+    if (! in_array($amsva_values['amsva_driver'], ['sqlite', 'mysql'], true)) {
+        $amsva_errors[] = 'Choose SQLite or MySQL / MariaDB.';
+    }
+    if ($amsva_values['amsva_driver'] === 'sqlite' && ! preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}\.sqlite\z/', $amsva_values['amsva_sqlite_file'])) {
+        $amsva_errors[] = 'SQLite file must be a simple filename ending in .sqlite (no directories).';
+    }
+    if ($amsva_values['amsva_driver'] === 'mysql') {
+        foreach (['amsva_db_host', 'amsva_db_name', 'amsva_db_user', 'amsva_db_socket'] as $amsva_key) {
+            if (strlen($amsva_values[$amsva_key]) > 255 || preg_match('/[;\x00-\x1f\x7f]/', $amsva_values[$amsva_key])) {
+                $amsva_errors[] = 'Database fields contain invalid characters or are too long.';
+                break;
             }
         }
-
-        foreach (Schema::statements($amsva_driver) as $amsva_statement) {
-            Db::unprepared($amsva_statement);
+        if ($amsva_values['amsva_db_name'] === '' || $amsva_values['amsva_db_user'] === '' || ($amsva_values['amsva_db_host'] === '' && $amsva_values['amsva_db_socket'] === '')) {
+            $amsva_errors[] = 'Enter the MySQL database, username and host or socket.';
         }
-
-        foreach (Schema::indexStatements($amsva_driver) as $amsva_statement) {
-            Db::unprepared($amsva_statement);
+        if (! ctype_digit($amsva_values['amsva_db_port']) || (int) $amsva_values['amsva_db_port'] < 1 || (int) $amsva_values['amsva_db_port'] > 65535) {
+            $amsva_errors[] = 'Enter a valid MySQL port (1–65535).';
         }
+    }
+    if (! in_array($amsva_values['amsva_mail_transport'], ['log', 'mail'], true) || ! filter_var($amsva_values['amsva_mail_from'], FILTER_VALIDATE_EMAIL) || strlen($amsva_values['amsva_mail_from']) > 254 || $amsva_values['amsva_mail_name'] === '' || strlen($amsva_values['amsva_mail_name']) > 120 || preg_match('/[\r\n]/', $amsva_values['amsva_mail_name'])) {
+        $amsva_errors[] = 'Enter a valid mail sender name, email address and transport.';
+    }
+    if ($amsva_values['amsva_admin_name'] === '' || strlen($amsva_values['amsva_admin_name']) > 120 || ! filter_var($amsva_values['amsva_admin_email'], FILTER_VALIDATE_EMAIL) || strlen($amsva_values['amsva_admin_email']) > 254) {
+        $amsva_errors[] = 'Enter a valid administrator name and email address.';
+    }
+    if (strlen($amsva_admin_password) < 12 || strlen($amsva_admin_password) > 72 || $amsva_admin_password !== $amsva_admin_confirmation) {
+        $amsva_errors[] = 'Administrator passwords must match and contain 12–72 bytes.';
+    }
 
-        $amsva_result = Seed::run();
-        $amsva_ran    = true;
-
-        $amsva_marker = rtrim((string) Config::get('paths.storage'), '/') . '/installed';
-        file_put_contents($amsva_marker, date('c') . "\n" . $amsva_driver . "\n");
-    } catch (Throwable $amsva_throwable) {
-        $amsva_errors[] = $amsva_throwable->getMessage();
+    if (! $amsva_errors) {
+        $amsva_lock = null;
+        $amsva_pending = null;
+        try {
+            $amsva_lock = fopen(Config::storagePath('cache') . '/installer.lock', 'c');
+            if (! $amsva_lock || ! flock($amsva_lock, LOCK_EX | LOCK_NB)) {
+                throw new RuntimeException('Another installation is in progress. Please try again later.');
+            }
+            clearstatcache(true);
+            if (Config::installed() && ! ($amsva_can_reinstall && $amsva_reset)) {
+                throw new RuntimeException('The application is already installed.');
+            }
+            $amsva_driver = $amsva_values['amsva_driver'];
+            $amsva_override = [
+                'app' => ['name' => $amsva_values['amsva_store_name'], 'tagline' => $amsva_values['amsva_tagline'], 'timezone' => $amsva_values['amsva_timezone'], 'key' => $amsva_installed ? (string) Config::get('app.key') : 'amsva_base64:' . base64_encode(random_bytes(32))],
+                'db' => ['driver' => $amsva_driver, 'host' => $amsva_values['amsva_db_host'], 'port' => (int) $amsva_values['amsva_db_port'], 'database' => $amsva_values['amsva_db_name'], 'username' => $amsva_values['amsva_db_user'], 'password' => $amsva_db_password, 'socket' => $amsva_values['amsva_db_socket'] !== '' ? $amsva_values['amsva_db_socket'] : null, 'sqlite' => Config::rootPath() . '/storage/database/' . $amsva_values['amsva_sqlite_file']],
+                'mail' => ['transport' => $amsva_values['amsva_mail_transport'], 'from' => ['address' => $amsva_values['amsva_mail_from'], 'name' => $amsva_values['amsva_mail_name']]],
+            ];
+            Config::configure($amsva_override);
+            date_default_timezone_set($amsva_values['amsva_timezone']);
+            Db::pdo();
+            if (! $amsva_reset) {
+                $amsva_existing_tables = $amsva_driver === 'mysql'
+                    ? Db::select('SELECT TABLE_NAME AS amsva_name FROM information_schema.tables WHERE table_schema = DATABASE()')
+                    : Db::select("SELECT name AS amsva_name FROM sqlite_master WHERE type = 'table'");
+                $amsva_existing_names = array_column($amsva_existing_tables, 'amsva_name');
+                if (array_intersect(array_keys(Schema::definition()), $amsva_existing_names)) {
+                    throw new RuntimeException('This database already contains Marketplace tables. Use a new empty database; existing data was not changed.');
+                }
+            }
+            $amsva_config_dir = Config::storagePath('config');
+            $amsva_pending = tempnam($amsva_config_dir, 'amsva_');
+            if ($amsva_pending === false || file_put_contents($amsva_pending, "<?php\nreturn " . var_export($amsva_override, true) . ";\n", LOCK_EX) === false || ! chmod($amsva_pending, 0600)) {
+                throw new RuntimeException('Cannot write private configuration. Make storage/config writable by PHP.');
+            }
+            if ($amsva_reset) {
+                foreach (Schema::dropStatements($amsva_driver) as $amsva_statement) {
+                    Db::unprepared($amsva_statement);
+                }
+            }
+            foreach (Schema::statements($amsva_driver) as $amsva_statement) {
+                Db::unprepared($amsva_statement);
+            }
+            foreach (Schema::indexStatements($amsva_driver) as $amsva_statement) {
+                Db::unprepared($amsva_statement);
+            }
+            $amsva_result = Seed::run(['name' => $amsva_values['amsva_admin_name'], 'email' => strtolower($amsva_values['amsva_admin_email']), 'password' => $amsva_admin_password]);
+            if (! rename($amsva_pending, $amsva_config_dir . '/settings.php')) {
+                throw new RuntimeException('Cannot save private configuration. Make storage/config writable by PHP.');
+            }
+            $amsva_pending = null;
+            $amsva_marker = rtrim((string) Config::get('paths.storage'), '/') . '/installed';
+            if (file_put_contents($amsva_marker, date('c') . "\n" . $amsva_driver . "\n", LOCK_EX) === false) {
+                throw new RuntimeException('Cannot write the installation marker. Check storage permissions.');
+            }
+            $amsva_ran = true;
+        } catch (Throwable $amsva_throwable) {
+            $amsva_errors[] = $amsva_throwable instanceof RuntimeException && ! ($amsva_throwable instanceof PDOException)
+                ? $amsva_throwable->getMessage()
+                : 'Installation failed. Check the PHP error log and database permissions; use a new empty database before retrying.';
+        } finally {
+            if (is_string($amsva_pending) && is_file($amsva_pending)) {
+                unlink($amsva_pending);
+            }
+            if (is_resource($amsva_lock)) {
+                flock($amsva_lock, LOCK_UN);
+                fclose($amsva_lock);
+            }
+        }
     }
 }
 
 if ($amsva_is_cli) {
-    if (count($amsva_errors) > 0) {
+    if ($amsva_errors) {
         fwrite(STDERR, "INSTALL FAILED\n" . implode("\n", $amsva_errors) . "\n");
         exit(1);
     }
-
     if (! $amsva_ran) {
         fwrite(STDOUT, "Already installed. Use --reset to reinstall.\n");
         exit(0);
     }
-
-    fwrite(STDOUT, "AMSVA Marketplace installed (" . $amsva_driver . ")\n");
-    fwrite(STDOUT, '  products: ' . $amsva_result['products'] . "\n");
-    fwrite(STDOUT, '  categories: ' . $amsva_result['categories'] . "\n");
-    fwrite(STDOUT, '  customers: ' . $amsva_result['customers'] . "\n");
-    fwrite(STDOUT, '  orders: ' . $amsva_result['orders'] . "\n");
-    fwrite(STDOUT, "  admin login: admin@amsva.test / admin123\n");
+    fwrite(STDOUT, "AMSVA Marketplace installed (" . $amsva_values['amsva_driver'] . "). Admin: " . $amsva_values['amsva_admin_email'] . "\n");
     exit(0);
 }
 ?>
@@ -91,107 +205,71 @@ if ($amsva_is_cli) {
     <title>Install · AMSVA Marketplace</title>
     <link rel="stylesheet" href="<?= View::e(Helper::asset('vendor/bootstrap/css/bootstrap.min.css')) ?>">
     <style>
-        body { background: #F6F2EB; font-family: Poppins, system-ui, sans-serif; }
-        .amsva_install_card { max-width: 760px; margin: 56px auto; border: 0; border-radius: 16px; box-shadow: 0 20px 60px rgba(6, 12, 59, .10); }
-        .amsva_install_brand { font-weight: 700; color: #060C3B; letter-spacing: .5px; }
-        .amsva_install_badge { background: #060C3B; color: #F6F2EB; border-radius: 999px; font-size: 12px; padding: 4px 12px; }
-        .amsva_install_btn { background: #060C3B; border-color: #060C3B; border-radius: 10px; padding: 10px 22px; }
-        .amsva_install_btn:hover { background: #131b52; border-color: #131b52; }
-        .amsva_install_table td { border-color: #e9decc; }
+        body { background: #f6f2eb; font-family: system-ui, sans-serif; color: #060c3b; }
+        .amsva-install-card { max-width: 880px; margin: 40px auto; border: 0; border-radius: 16px; box-shadow: 0 20px 60px rgba(6,12,59,.1); }
+        .amsva-install-btn { background: #060c3b; border-color: #060c3b; }
+        .amsva-install-section { border-top: 1px solid #e8e1d8; margin-top: 1.75rem; padding-top: 1.5rem; }
     </style>
 </head>
 <body>
-<div class="container">
-    <div class="card amsva_install_card">
-        <div class="card-body p-4 p-md-5">
-            <div class="d-flex align-items-center justify-content-between mb-4">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="amsva_install_brand fs-4">AMSVA Marketplace</span>
-                </div>
-                <span class="amsva_install_badge">Installer</span>
-            </div>
-
-            <h1 class="h4 fw-bold mb-1">Set up your store</h1>
-            <p class="text-muted mb-4">This creates the database tables and loads the Bagisto-style demo catalogue.</p>
-
-            <?php if (Config::installed() && ! $amsva_ran): ?>
-                <div class="alert alert-warning mb-4">
-                    The application is already installed.
-                    <?php if ($amsva_can_reinstall): ?>
-                        Re-running the installer adds tables that are missing; tick <strong>reset</strong> below to
-                        drop every table first.
-                    <?php else: ?>
-                        The installer is locked. To run it again from the browser, set <code>app.allow_reinstall</code>
-                        to <code>true</code> in <code>config.php</code> (or run <code>php install.php --reset</code>).
-                    <?php endif; ?>
-                </div>
-            <?php endif; ?>
-
-            <?php if (count($amsva_errors) > 0): ?>
-                <div class="alert alert-danger">
-                    <strong>Installation failed.</strong>
-                    <ul class="mb-0 mt-2">
-                        <?php foreach ($amsva_errors as $amsva_error): ?>
-                            <li><?= View::e($amsva_error) ?></li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-            <?php endif; ?>
-
-            <?php if ($amsva_ran && $amsva_result !== null): ?>
-                <div class="alert alert-success mb-4">
-                    <strong>Installation complete.</strong> Sign in to the admin panel with
-                    <code>admin@amsva.test</code> / <code>admin123</code>.
-                </div>
-            <?php endif; ?>
-
-            <h2 class="h6 text-uppercase text-muted mb-3">Database</h2>
-            <table class="table table-sm amsva_install_table mb-4">
-                <tbody>
-                    <tr><th class="text-muted fw-normal" style="width:220px">Driver</th><td><?= View::e($amsva_driver) ?></td></tr>
-                    <tr><th class="text-muted fw-normal">Database</th><td><?= View::e((string) Config::get('db.database')) ?></td></tr>
-                    <tr><th class="text-muted fw-normal">Host</th><td><?= View::e((string) Config::get('db.host')) ?></td></tr>
-                    <tr><th class="text-muted fw-normal">PHP version</th><td><?= View::e(PHP_VERSION) ?></td></tr>
-                </tbody>
-            </table>
-
-            <?php if (! Config::installed() || $amsva_can_reinstall): ?>
-            <form method="post" class="d-flex flex-wrap gap-3 align-items-center">
-                <?php if (Config::installed()): ?>
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" name="amsva_reset" id="amsva_reset" value="1">
-                    <label class="form-check-label" for="amsva_reset">Drop existing tables first (reset)</label>
-                </div>
-                <?php endif; ?>
-                <button type="submit" class="btn btn-primary amsva_install_btn">
-                    <?= Config::installed() ? 'Re-run installer' : 'Install now' ?>
-                </button>
-                <a class="btn btn-link" href="<?= View::e(Helper::url('/')) ?>">Go to storefront</a>
-                <a class="btn btn-link" href="<?= View::e(Helper::url('/admin')) ?>">Go to admin panel</a>
-            </form>
-            <?php else: ?>
-            <div class="d-flex flex-wrap gap-3 align-items-center">
-                <a class="btn btn-primary amsva_install_btn" href="<?= View::e(Helper::url('/')) ?>">Go to storefront</a>
-                <a class="btn btn-link" href="<?= View::e(Helper::url('/admin')) ?>">Go to admin panel</a>
-            </div>
-            <?php endif; ?>
-
-            <?php if ($amsva_ran && $amsva_result !== null): ?>
-                <hr class="my-4">
-                <h2 class="h6 text-uppercase text-muted mb-3">Seeded</h2>
-                <div class="row g-3">
-                    <?php foreach ($amsva_result as $amsva_label => $amsva_count): ?>
-                        <div class="col-6 col-md-3">
-                            <div class="border rounded-3 p-3 h-100">
-                                <div class="text-muted small text-uppercase"><?= View::e($amsva_label) ?></div>
-                                <div class="fs-3 fw-bold text-dark"><?= (int) $amsva_count ?></div>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-        </div>
-    </div>
-</div>
+<div class="container"><div class="card amsva-install-card"><div class="card-body p-4 p-md-5">
+    <div class="text-uppercase small fw-semibold mb-2">AMSVA Marketplace · Installer</div>
+    <h1 class="h3 fw-bold">Set up your store</h1>
+    <p class="text-muted">Enter your hosting details and create your administrator account. No PHP configuration editing is required.</p>
+    <?php if ($amsva_errors): ?>
+        <div class="alert alert-danger" role="alert"><strong>Installation could not be completed.</strong><ul class="mb-0 mt-2"><?php foreach ($amsva_errors as $amsva_error): ?><li><?= View::e($amsva_error) ?></li><?php endforeach; ?></ul></div>
+    <?php endif; ?>
+    <?php if ($amsva_ran): ?>
+        <div class="alert alert-success"><strong>Installation complete.</strong> Sign in using the administrator email and password you entered.</div>
+    <?php elseif ($amsva_installed && ! $amsva_can_reinstall): ?>
+        <div class="alert alert-warning">The application is already installed and the installer is locked.</div>
+    <?php endif; ?>
+    <?php if (! $amsva_ran && (! $amsva_installed || $amsva_can_reinstall)): ?>
+    <form method="post" autocomplete="off">
+        <?= Auth::csrfField() ?>
+        <section class="amsva-install-section"><h2 class="h5">Store details</h2><div class="row g-3">
+            <div class="col-md-6"><label class="form-label" for="amsva_store_name">Store name</label><input class="form-control" id="amsva_store_name" name="amsva_store_name" required maxlength="120" value="<?= View::e($amsva_values['amsva_store_name']) ?>"></div>
+            <div class="col-md-6"><label class="form-label" for="amsva_tagline">Tagline</label><input class="form-control" id="amsva_tagline" name="amsva_tagline" maxlength="255" value="<?= View::e($amsva_values['amsva_tagline']) ?>"></div>
+            <div class="col-md-6"><label class="form-label" for="amsva_timezone">Timezone</label><select class="form-select" id="amsva_timezone" name="amsva_timezone"><?php foreach (timezone_identifiers_list(DateTimeZone::ALL_WITH_BC) as $amsva_timezone): ?><option value="<?= View::e($amsva_timezone) ?>" <?= $amsva_values['amsva_timezone'] === $amsva_timezone ? 'selected' : '' ?>><?= View::e($amsva_timezone) ?></option><?php endforeach; ?></select></div>
+        </div></section>
+        <section class="amsva-install-section"><h2 class="h5">Database</h2><p class="text-muted small">Use an empty MySQL / MariaDB database created by your host, or SQLite for a file-based installation. Microsoft SQL Server is not supported.</p><div class="row g-3">
+            <div class="col-md-6"><label class="form-label" for="amsva_driver">Database type</label><select class="form-select" id="amsva_driver" name="amsva_driver"><option value="sqlite" <?= $amsva_values['amsva_driver'] === 'sqlite' ? 'selected' : '' ?>>SQLite</option><option value="mysql" <?= $amsva_values['amsva_driver'] === 'mysql' ? 'selected' : '' ?>>MySQL / MariaDB</option></select></div>
+            <div class="col-md-6" data-amsva-db="sqlite"><label class="form-label" for="amsva_sqlite_file">SQLite filename</label><input class="form-control" id="amsva_sqlite_file" name="amsva_sqlite_file" value="<?= View::e($amsva_values['amsva_sqlite_file']) ?>"><div class="form-text">Stored privately in storage/database; SQLite only.</div></div>
+            <div class="col-md-6" data-amsva-db="mysql"><label class="form-label" for="amsva_db_host">MySQL host</label><input class="form-control" id="amsva_db_host" name="amsva_db_host" value="<?= View::e($amsva_values['amsva_db_host']) ?>"></div>
+            <div class="col-md-6" data-amsva-db="mysql"><label class="form-label" for="amsva_db_port">MySQL port</label><input class="form-control" id="amsva_db_port" name="amsva_db_port" inputmode="numeric" value="<?= View::e($amsva_values['amsva_db_port']) ?>"></div>
+            <div class="col-md-6" data-amsva-db="mysql"><label class="form-label" for="amsva_db_name">MySQL database</label><input class="form-control" id="amsva_db_name" name="amsva_db_name" value="<?= View::e($amsva_values['amsva_db_name']) ?>"></div>
+            <div class="col-md-6" data-amsva-db="mysql"><label class="form-label" for="amsva_db_user">MySQL username</label><input class="form-control" id="amsva_db_user" name="amsva_db_user" value="<?= View::e($amsva_values['amsva_db_user']) ?>"></div>
+            <div class="col-md-6" data-amsva-db="mysql"><label class="form-label" for="amsva_db_password">MySQL password</label><input class="form-control" type="password" id="amsva_db_password" name="amsva_db_password" autocomplete="new-password"></div>
+            <div class="col-md-6" data-amsva-db="mysql"><label class="form-label" for="amsva_db_socket">MySQL socket <span class="text-muted">(optional)</span></label><input class="form-control" id="amsva_db_socket" name="amsva_db_socket" value="<?= View::e($amsva_values['amsva_db_socket']) ?>"></div>
+        </div></section>
+        <section class="amsva-install-section"><h2 class="h5">Email</h2><div class="row g-3">
+            <div class="col-md-6"><label class="form-label" for="amsva_mail_transport">Delivery</label><select class="form-select" id="amsva_mail_transport" name="amsva_mail_transport"><option value="log" <?= $amsva_values['amsva_mail_transport'] === 'log' ? 'selected' : '' ?>>Log messages (no email sent)</option><option value="mail" <?= $amsva_values['amsva_mail_transport'] === 'mail' ? 'selected' : '' ?>>PHP mail()</option></select></div>
+            <div class="col-md-6"><label class="form-label" for="amsva_mail_from">Sender email</label><input class="form-control" type="email" id="amsva_mail_from" name="amsva_mail_from" required value="<?= View::e($amsva_values['amsva_mail_from']) ?>"></div>
+            <div class="col-md-6"><label class="form-label" for="amsva_mail_name">Sender name</label><input class="form-control" id="amsva_mail_name" name="amsva_mail_name" required maxlength="120" value="<?= View::e($amsva_values['amsva_mail_name']) ?>"></div>
+        </div></section>
+        <section class="amsva-install-section"><h2 class="h5">Administrator account</h2><div class="row g-3">
+            <div class="col-md-6"><label class="form-label" for="amsva_admin_name">Name</label><input class="form-control" id="amsva_admin_name" name="amsva_admin_name" required maxlength="120" value="<?= View::e($amsva_values['amsva_admin_name']) ?>"></div>
+            <div class="col-md-6"><label class="form-label" for="amsva_admin_email">Email</label><input class="form-control" type="email" id="amsva_admin_email" name="amsva_admin_email" required value="<?= View::e($amsva_values['amsva_admin_email']) ?>"></div>
+            <div class="col-md-6"><label class="form-label" for="amsva_admin_password">Password</label><input class="form-control" type="password" id="amsva_admin_password" name="amsva_admin_password" required minlength="12" maxlength="72" autocomplete="new-password"><div class="form-text">At least 12 characters; maximum 72 bytes.</div></div>
+            <div class="col-md-6"><label class="form-label" for="amsva_admin_confirmation">Confirm password</label><input class="form-control" type="password" id="amsva_admin_confirmation" name="amsva_admin_confirmation" required minlength="12" maxlength="72" autocomplete="new-password"></div>
+        </div></section>
+        <?php if ($amsva_installed): ?><div class="form-check mt-4"><input class="form-check-input" type="checkbox" name="amsva_reset" id="amsva_reset" value="1" required><label class="form-check-label" for="amsva_reset">Drop Marketplace tables and reinstall (irreversible)</label></div><?php endif; ?>
+        <div class="mt-4"><button type="submit" class="btn btn-primary amsva-install-btn px-4"><?= $amsva_installed ? 'Reset and install' : 'Install now' ?></button></div>
+    </form>
+    <?php endif; ?>
+    <?php if ($amsva_ran || $amsva_installed): ?><div class="d-flex gap-3 mt-4"><a href="<?= View::e(Helper::url('/')) ?>">Storefront</a><a href="<?= View::e(Helper::url('/admin')) ?>">Admin panel</a></div><?php endif; ?>
+</div></div></div>
+<script>
+    const amsva_driver = document.getElementById('amsva_driver');
+    if (amsva_driver) {
+        const amsva_update_database_fields = () => {
+            document.querySelectorAll('[data-amsva-db]').forEach((amsva_field) => {
+                amsva_field.hidden = amsva_field.dataset.amsvaDb !== amsva_driver.value;
+            });
+        };
+        amsva_driver.addEventListener('change', amsva_update_database_fields);
+        amsva_update_database_fields();
+    }
+</script>
 </body>
 </html>

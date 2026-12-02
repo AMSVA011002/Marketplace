@@ -37,44 +37,43 @@ No Composer, Node, npm or any build tool is required.
 
 ## Installation
 
-1. Copy the whole repository to the document root (or a sub-folder — the base URL is detected from the script location).
-2. Make `storage/` writable by PHP (`chmod -R 775 storage` on shared hosting).
-3. Open `http://your-domain/install.php` and click **Install now** (or run `php install.php` from the CLI).
-   The installer creates every table, loads the demo catalogue and writes `storage/installed`.
-4. Sign in to the admin panel at `/admin` and change the default password.
+1. Upload the repository to your PHP host, enable HTTPS, and make `storage/` writable by PHP (for example, `chmod -R 775 storage`). Protect the installer from other visitors until setup is complete.
+2. For MySQL / MariaDB, create a **new empty database** and database user in your host's control panel first. SQLite needs no database server.
+3. Open `/install.php`. Enter your store name, tagline, timezone, database type and connection details, email sender and delivery method, and a new administrator name, email and password. For SQLite, choose a filename; it is stored in `storage/database/`. MySQL uses host, port, database, username, password and an optional socket.
+4. Click **Install now**. The installer creates the schema and demo data, saves the settings and locks itself. Sign in at `/admin` with the administrator credentials you entered.
 
-The installer locks itself once `storage/installed` exists. A destructive re-install from the
-browser is only possible when `app.allow_reinstall` is `true` in `config.php`; from the CLI use
-`php install.php --reset`. The seeder never duplicates rows into a database that already has
-products or admin users.
+The application supports SQLite and MySQL / MariaDB through PDO; **Microsoft SQL Server is not supported**. The MySQL PDO extension must be enabled on the host. The installer will refuse to install over existing Marketplace tables; use a fresh database instead. After an interrupted installation, remove the incomplete tables or create a new empty database before retrying.
 
-### Switching to MySQL
+Settings are stored in `storage/config/settings.php`, not in the tracked `config.php`. The file contains database credentials: do not commit, share or publish it. The installer generates a unique application key. Apache deny rules are supplied; nginx users must apply the private-storage rules below. Ensure the web server cannot serve private storage, restrict filesystem access and back up the file securely with the database. Installation does not modify existing installations.
 
-Edit `config.php` → `db`:
+**Demo data is installed:** it contains sample customers with known passwords, products, orders, promotions, shipping and tax defaults. Remove or change all sample accounts and review these values before production. Mail defaults to logging; select PHP `mail()` only if your host is configured for delivery. No SMTP integration is provided.
 
-```php
-'driver'   => 'mysql',
-'host'     => '127.0.0.1',
-'port'     => 3306,
-'database' => 'your_db',
-'username' => 'your_user',
-'password' => 'your_password',
+### Command-line installation
+
+The CLI reads `AMSVA_` environment variables rather than accepting passwords in command-line arguments. Supply at least the administrator details below (avoid putting secrets into shell history or a shared process environment):
+
+```sh
+export AMSVA_ADMIN_NAME='Store Administrator'
+export AMSVA_ADMIN_EMAIL='admin@example.com'
+# Set AMSVA_ADMIN_PASSWORD securely in your environment (12–72 bytes).
+php install.php
 ```
 
-Create an empty database (utf8mb4) and run the installer. The same schema definition is rendered
-to MySQL DDL (`InnoDB`, `utf8mb4_unicode_ci`, unique keys) or SQLite DDL.
+Optional environment settings are `AMSVA_STORE_NAME`, `AMSVA_TAGLINE`, `AMSVA_TIMEZONE`, `AMSVA_DRIVER` (`sqlite` or `mysql`), `AMSVA_SQLITE_FILE`, `AMSVA_DB_HOST`, `AMSVA_DB_PORT`, `AMSVA_DB_NAME`, `AMSVA_DB_USER`, `AMSVA_DB_PASSWORD`, `AMSVA_DB_SOCKET`, `AMSVA_MAIL_TRANSPORT` (`log` or `mail`), `AMSVA_MAIL_FROM`, and `AMSVA_MAIL_NAME`. Unspecified fields use the defaults from `config.php` or the installed settings.
+
+The marker `storage/installed` locks the browser installer. A destructive CLI reinstall requires `php install.php --reset` and new administrator environment variables; it drops Marketplace tables in the selected database. Back up first. Browser reinstallation is disabled by default and may also be blocked by Apache.
 
 ## Demo accounts & data
 
 | Role | E-mail | Password |
 |---|---|---|
-| Admin | `admin@amsva.test` | `admin123` |
+| Admin | Set during installation | Set during installation |
 | Customer | `nimal@example.com` | `customer123` |
 | Customer | `sarah@example.com` | `customer123` |
 
 Seeded: 6 root categories (Electronics, Fashion, Home & Living, Books, Sports & Fitness, Beauty & Health) with sub-categories, 28 products incl. two configurables (iPhone 15 Pro with colour/storage variants, Nike Air Max 270 with colour/size variants), attribute families, tax categories/rates (8.25 %), flat-rate shipping ($10) and free shipping over $200, cart price rules (coupon **`WELCOME10`** = 10 % off orders ≥ $50, automatic free shipping), a catalog rule (Audio −5 %), CMS pages/blocks, 5 customers, ~26 historical orders spread over the last 60 days (so the dashboard charts have data), reviews, inventory source, locales, currencies, exchange rates, roles, e-mail templates.
 
-E-mails are not sent anywhere: every message is appended to `storage/logs/mail.log` (order confirmation, invoice, shipment, refund, reset-password …).
+By default e-mails are appended to `storage/logs/mail.log`; if PHP `mail()` is selected, the host handles delivery.
 
 ## Features
 
@@ -104,20 +103,22 @@ E-mails are not sent anywhere: every message is appended to `storage/logs/mail.l
 ```
 index.php                 front controller: routes (inline), admin auth gate, CSRF check, dispatch, 500 handler
 install.php               installer (browser + CLI), locks itself after success
-config.php                every tunable (app, db, store, catalog, shipping, payments, mail, security, paths)
+config.php                default settings (host-specific overrides in storage/config/settings.php)
 app/Core/                 Config, Db (PDO), Router, Http (Request/Session/Cookie), Support (View/Helper/Flash), Auth, Catalog, Cart, Orders, Schema
 app/Controllers/          BaseController, ShopController, AdminController, ResourceController (generic CRUD)
 app/Config/               admin_resources.php — definitions for the ~25 generic admin sections
 database/                 schema.php (table DSL → MySQL/SQLite DDL), Seed.php (demo data)
 views/shop, views/admin   PHP templates with layouts/partials; views/errors/error.php
 assets/                   css/{shop,admin}.css, js/{shop,admin}.js, img/, vendor/{bootstrap,bootstrap-icons}
-storage/                  database/, uploads/, logs/, cache/, sessions/, installed
+storage/                  config/, database/, uploads/, logs/, cache/, sessions/, installed
 ```
 
 Every request flows `index.php → Router → Controller → Domain class (Catalog/Cart/Orders) → Db → View`.
 All output is escaped with `View::e()`; every POST is CSRF-protected (`_token` field or `X-CSRF-TOKEN` header); passwords use `password_hash()`; sessions use HttpOnly + SameSite=Lax cookies with strict mode.
 
 ## Configuration (`config.php`)
+
+The installer collects the main deployment settings. Remaining advanced defaults are defined in `config.php`; values saved by the installer override matching defaults.
 
 | Key | Purpose |
 |---|---|
@@ -134,15 +135,14 @@ All output is escaped with `View::e()`; every POST is CSRF-protected (`_token` f
 ## Deployment to a host
 
 ### Apache
-`.htaccess` is included: it blocks `app/`, `database/`, `views/`, `config.php`, `storage/{database,logs,sessions,cache}` and (once installed) `install.php`, serves real files directly, rewrites everything else to `index.php`, and adds basic security headers. `storage/{database,logs,sessions,cache}/.htaccess` deny direct access independently of the root rules.
+`.htaccess` is included: it blocks `app/`, `database/`, `views/`, `config.php`, `storage/{config,database,logs,sessions,cache}` and (once installed) `install.php`, serves real files directly, rewrites everything else to `index.php`, and adds basic security headers. `storage/{config,database,logs,sessions,cache}/.htaccess` deny direct access independently of the root rules.
 
 Checklist:
 
 1. Upload the repository (without `storage/database/*.sqlite`, `storage/sessions/*`, `storage/logs/*` if you clone from git — the installer creates them).
 2. `chmod -R 775 storage`.
-3. Visit `/install.php` → **Install now**.
-4. Set `app.debug` to `false` (it ships `true` for the sandbox preview).
-5. Optionally delete `install.php`.
+3. Visit `/install.php`, enter the settings and administrator credentials, then click **Install now**.
+4. Verify `app.debug` remains `false` and optionally delete `install.php`.
 
 ### nginx
 ```nginx
@@ -152,7 +152,7 @@ server {
 
     # never serve sources or private storage
     location ~ ^/(app|database|views|config\.php)(/|$) { return 403; }
-    location ~ ^/storage/(database|logs|sessions|cache)(/|$) { return 403; }
+    location ~ ^/storage/(config|database|logs|sessions|cache)(/|$) { return 403; }
 
     location / { try_files $uri $uri/ /index.php?$query_string; }
 
@@ -183,7 +183,7 @@ and every response was scanned for PHP warnings/notices/deprecations:
 
 ## Security notes
 
-* Change the demo passwords immediately after installation.
+* Remove or change the demo customer accounts and review demo data before using the store in production. The administrator password is chosen during setup.
 * Keep `app.debug` = `false` in production; errors are logged to the PHP error log and a generic page is shown.
 * `install.php` is locked by the `storage/installed` marker (and forbidden by `.htaccess`); delete it for extra safety.
 * Uploads are restricted to JPEG/PNG/GIF/WEBP (verified with `getimagesize()`), size-limited (`catalog.product_image_max_kb`), renamed and stored under `storage/uploads`.
