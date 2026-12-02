@@ -1,0 +1,56 @@
+# ---------------------------------------------------------------------------
+# AMSVA Marketplace — Apache configuration
+#
+#   1. blocks application sources, config and private storage
+#   2. serves real files (assets/, storage/uploads/) directly
+#   3. routes every other request through index.php (Bagisto-like pretty URLs)
+#
+# nginx users: see README.md → "Deployment → nginx".
+# ---------------------------------------------------------------------------
+
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # 1. Never serve sources, configuration or private storage over HTTP.
+    RewriteRule ^(app|database|views)(/|$) - [F,L]
+    RewriteRule ^config\.php$ - [F,L]
+    RewriteRule ^storage/(database|logs|sessions|cache)(/|$) - [F,L]
+
+    # The installer is only useful before the store exists; lock it afterwards.
+    RewriteCond %{DOCUMENT_ROOT}/storage/installed -f
+    RewriteRule ^install\.php$ - [F,L]
+
+    # 2. Real files and directories (assets, uploaded product images, …) as-is.
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # 3. Front controller.
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set X-XSS-Protection "1; mode=block"
+</IfModule>
+
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 7 days"
+    ExpiresByType application/javascript "access plus 7 days"
+    ExpiresByType image/svg+xml "access plus 30 days"
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType image/jpeg "access plus 30 days"
+    ExpiresByType font/woff2 "access plus 30 days"
+</IfModule>
+
+# PHP defaults that shared hosts frequently ship too low.
+<IfModule mod_php.c>
+    php_value upload_max_filesize 16M
+    php_value post_max_size 20M
+</IfModule>
