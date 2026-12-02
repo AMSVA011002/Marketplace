@@ -35,17 +35,19 @@ $amsva_status_filter = static function (string $amsva_key) use ($amsva_base): st
     <?php endforeach; ?>
 </div>
 
-<div class="amsva-card">
-    <form class="amsva-datagrid-toolbar" method="get" action="<?= View::e($amsva_base) ?>">
+<div class="amsva-card" data-amsva-live-grid>
+    <form class="amsva-datagrid-toolbar" data-amsva-live-form method="get" action="<?= View::e($amsva_base) ?>">
         <label class="amsva-check"><input type="checkbox" data-amsva-select-all aria-label="Select all"> Select all</label>
         <div class="amsva-spacer"></div>
         <?php if ($amsva_status !== ''): ?><input type="hidden" name="status" value="<?= View::e($amsva_status) ?>"><?php endif; ?>
         <label class="visually-hidden" for="amsvaOrderSearch">Search</label>
-        <input class="amsva-input" type="search" id="amsvaOrderSearch" name="search" value="<?= View::e($amsva_search) ?>" placeholder="Search by order #, e-mail or name…">
+        <input class="amsva-input" type="search" maxlength="191" id="amsvaOrderSearch" name="search" value="<?= View::e($amsva_search) ?>" placeholder="Search by order #, e-mail or name…">
         <button type="submit" class="amsva-btn amsva-btn-outline amsva-btn-sm"><i class="bi bi-funnel"></i> Filter</button>
-        <?php if ($amsva_search !== ''): ?><a class="amsva-btn amsva-btn-outline amsva-btn-sm" href="<?= View::e($amsva_base . ($amsva_status !== '' ? '?status=' . $amsva_status : '')) ?>"><i class="bi bi-x-lg"></i> Clear</a><?php endif; ?>
+        <?php if ($amsva_search !== ''): ?><a class="amsva-btn amsva-btn-outline amsva-btn-sm" data-amsva-live-clear href="<?= View::e($amsva_base . ($amsva_status !== '' ? '?status=' . $amsva_status : '')) ?>"><i class="bi bi-x-lg"></i> Clear</a><?php endif; ?>
     </form>
 
+    <div data-amsva-live-status role="status" aria-live="polite"></div>
+    <div data-amsva-live-results>
     <div class="amsva-datagrid-wrap">
         <table class="amsva-datagrid">
             <thead>
@@ -88,5 +90,6 @@ $amsva_status_filter = static function (string $amsva_key) use ($amsva_base): st
 
     <div class="px-3 py-3" style="border-top:1px solid var(--amsva-border)">
         <?= View::make('admin/partials/pagination', ['amsva_pagination' => $amsva_pagination ?? null]) ?>
+    </div>
     </div>
 </div>

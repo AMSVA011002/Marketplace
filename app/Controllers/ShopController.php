@@ -76,6 +76,25 @@ class ShopController extends BaseController
         self::logSearchTerm($amsva_query, $amsva_total);
     }
 
+    /** Public, bounded suggestions use the same visibility and matching rules as search. */
+    public function searchSuggestions(array $amsva_params = []): void
+    {
+        header('Cache-Control: no-store');
+        $amsva_query = Request::string('query');
+        $amsva_length = preg_match_all('/./us', $amsva_query, $amsva_chars);
+        if ($amsva_length === false || $amsva_length < 3 || $amsva_length > 100 || strlen($amsva_query) > 400) {
+            $this->json(['results' => []]);
+        }
+        $amsva_listing = Catalog::queryProducts(['query' => $amsva_query, 'limit' => 8]);
+        $amsva_results = array_map(static fn (array $amsva_product): array => [
+            'name' => (string) $amsva_product['name'],
+            'sku' => (string) $amsva_product['sku'],
+            'url' => Helper::url('/product/' . rawurlencode((string) $amsva_product['slug'])),
+            'price' => Helper::money(Catalog::finalPrice($amsva_product)),
+        ], $amsva_listing['products']);
+        $this->json(['results' => $amsva_results]);
+    }
+
     /** Record the query (Bagisto "search_terms"), never letting it break the page. */
     private static function logSearchTerm(string $amsva_query, int $amsva_results): void
     {

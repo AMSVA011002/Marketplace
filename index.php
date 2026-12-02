@@ -74,6 +74,7 @@ $amsva_router = new Router();
 $amsva_router->get('/', [ShopController::class, 'home']);
 $amsva_router->get('/category/{slug}', [ShopController::class, 'category']);
 $amsva_router->get('/search', [ShopController::class, 'search']);
+$amsva_router->get('/search/suggestions', [ShopController::class, 'searchSuggestions']);
 $amsva_router->get('/product/{slug}', [ShopController::class, 'product']);
 $amsva_router->post('/review', [ShopController::class, 'addReview']);
 

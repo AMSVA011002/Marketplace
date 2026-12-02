@@ -426,16 +426,16 @@ final class Catalog
         }
 
         // Search across name, sku and short description.
-        if (! empty($amsva_options['query'])) {
+        if (isset($amsva_options['query']) && trim((string) $amsva_options['query']) !== '') {
             $amsva_terms = preg_split('#\s+#', trim((string) $amsva_options['query'])) ?: [];
-            $amsva_terms = array_slice(array_filter($amsva_terms), 0, 6);
+            $amsva_terms = array_slice(array_filter($amsva_terms, static fn ($term) => $term !== ''), 0, 6);
 
             if (count($amsva_terms) > 0) {
                 $amsva_search = [];
 
                 foreach ($amsva_terms as $amsva_term) {
-                    $amsva_search[] = '(p.`name` LIKE ? OR p.`sku` LIKE ? OR p.`short_description` LIKE ? OR p.`description` LIKE ?)';
-                    $amsva_like = '%' . $amsva_term . '%';
+                    $amsva_search[] = "(p.`name` LIKE ? ESCAPE '!' OR p.`sku` LIKE ? ESCAPE '!' OR p.`short_description` LIKE ? ESCAPE '!' OR p.`description` LIKE ? ESCAPE '!')";
+                    $amsva_like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $amsva_term) . '%';
                     $amsva_binds[] = $amsva_like;
                     $amsva_binds[] = $amsva_like;
                     $amsva_binds[] = $amsva_like;

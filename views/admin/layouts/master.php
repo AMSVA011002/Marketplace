@@ -23,7 +23,7 @@ $amsva_store_name = (string) Config::get('app.name', 'AMSVA Marketplace');
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= View::e(Helper::asset('vendor/bootstrap/css/bootstrap.min.css')) ?>">
     <link rel="stylesheet" href="<?= View::e(Helper::asset('vendor/bootstrap-icons/css/bootstrap-icons.min.css?v=1.13.2-amsva1')) ?>">
-    <link rel="stylesheet" href="<?= View::e(Helper::asset('css/admin.css')) ?>">
+    <link rel="stylesheet" href="<?= View::e(Helper::asset('css/admin.css') . '?v=' . (string) @filemtime(Config::rootPath() . '/assets/css/admin.css')) ?>">
     <link rel="icon" type="image/svg+xml" href="<?= View::e(Helper::asset('img/favicon.svg')) ?>">
 </head>
 <body class="admin-body">
@@ -51,6 +51,6 @@ $amsva_store_name = (string) Config::get('app.name', 'AMSVA Marketplace');
 
 <div data-amsva-toast-stack class="amsva-toast-stack"></div>
 <script src="<?= View::e(Helper::asset('vendor/bootstrap/js/bootstrap.bundle.min.js')) ?>"></script>
-<script src="<?= View::e(Helper::asset('js/admin.js')) ?>"></script>
+<script src="<?= View::e(Helper::asset('js/admin.js') . '?v=' . (string) @filemtime(Config::rootPath() . '/assets/js/admin.js')) ?>"></script>
 </body>
 </html>

@@ -150,7 +150,7 @@ class AdminController extends BaseController
             'amsva_search'     => $amsva_search,
             'amsva_type'       => $amsva_type,
             'amsva_status'     => $amsva_status,
-            'amsva_pagination' => Helper::paginate($amsva_total, $amsva_per_page, $amsva_page, '/admin/catalog/products', array_filter(['search' => $amsva_search, 'type' => $amsva_type, 'status' => $amsva_status])),
+            'amsva_pagination' => Helper::paginate($amsva_total, $amsva_per_page, $amsva_page, '/admin/catalog/products', array_filter(['search' => $amsva_search, 'type' => $amsva_type, 'status' => $amsva_status], static fn ($value) => $value !== '')),
         ]), 'admin/layouts/master');
     }
 
@@ -832,10 +832,10 @@ class AdminController extends BaseController
         $amsva_binds = [];
 
         if ($amsva_search !== '') {
-            $amsva_wheres[] = '(`customer_email` LIKE ? OR `customer_first_name` LIKE ? OR `id` = ?)';
-            $amsva_binds[] = '%' . $amsva_search . '%';
-            $amsva_binds[] = '%' . $amsva_search . '%';
-            $amsva_binds[] = (int) $amsva_search;
+            $amsva_full_name = Db::driver() === 'mysql' ? "CONCAT(COALESCE(`customer_first_name`, ''), ' ', COALESCE(`customer_last_name`, ''))" : "(COALESCE(`customer_first_name`, '') || ' ' || COALESCE(`customer_last_name`, ''))";
+            $amsva_wheres[] = '(`customer_email` LIKE ? OR `customer_first_name` LIKE ? OR `customer_last_name` LIKE ? OR ' . $amsva_full_name . ' LIKE ? OR `id` = ?)';
+            for ($amsva_i = 0; $amsva_i < 4; $amsva_i++) $amsva_binds[] = '%' . $amsva_search . '%';
+            $amsva_binds[] = ctype_digit($amsva_search) ? (int) $amsva_search : 0;
         }
 
         if ($amsva_status !== '') {
@@ -1035,10 +1035,9 @@ class AdminController extends BaseController
         $amsva_binds = [];
 
         if ($amsva_search !== '') {
-            $amsva_wheres[] = '(`email` LIKE ? OR `first_name` LIKE ? OR `last_name` LIKE ?)';
-            $amsva_binds[] = '%' . $amsva_search . '%';
-            $amsva_binds[] = '%' . $amsva_search . '%';
-            $amsva_binds[] = '%' . $amsva_search . '%';
+            $amsva_full_name = Db::driver() === 'mysql' ? "CONCAT(COALESCE(`first_name`, ''), ' ', COALESCE(`last_name`, ''))" : "(COALESCE(`first_name`, '') || ' ' || COALESCE(`last_name`, ''))";
+            $amsva_wheres[] = '(`email` LIKE ? OR `first_name` LIKE ? OR `last_name` LIKE ? OR ' . $amsva_full_name . ' LIKE ?)';
+            for ($amsva_i = 0; $amsva_i < 4; $amsva_i++) $amsva_binds[] = '%' . $amsva_search . '%';
         }
 
         if ($amsva_group > 0) {
