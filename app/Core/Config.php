@@ -18,9 +18,25 @@ final class Config
     {
         if (self::$amsva_items === null) {
             self::$amsva_items = require dirname(__DIR__, 2) . '/config.php';
+            // Installed settings are kept outside the tracked defaults so upgrades
+            // do not overwrite host-specific credentials and store settings.
+            $amsva_path = dirname(__DIR__, 2) . '/storage/config/settings.php';
+            if (is_file($amsva_path)) {
+                $amsva_saved = require $amsva_path;
+                if (! is_array($amsva_saved)) {
+                    throw new RuntimeException('Invalid installed configuration.');
+                }
+                self::$amsva_items = array_replace_recursive(self::$amsva_items, $amsva_saved);
+            }
         }
 
         return self::$amsva_items;
+    }
+
+    /** Apply validated installation settings in the current request. */
+    public static function configure(array $amsva_overrides): void
+    {
+        self::$amsva_items = array_replace_recursive(self::all(), $amsva_overrides);
     }
 
     /** Read a value using dot notation, e.g. Config::get('catalog.products_per_page'). */

@@ -8,8 +8,11 @@
 /storage/database/*.sqlite-wal
 /storage/database/*.sqlite-shm
 
-# Installer marker
+# Installer marker and host-specific settings (contain credentials)
 /storage/installed
+/storage/config/*
+!/storage/config/.gitkeep
+!/storage/config/.htaccess
 
 # Logs, cache and sessions (keep the folder placeholders and Apache deny files)
 /storage/logs/*

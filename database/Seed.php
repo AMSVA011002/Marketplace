@@ -42,8 +42,12 @@ final class Seed
             // Tables not there yet — fall through and seed.
         }
 
+        if (empty($amsva_admin['name']) || empty($amsva_admin['email']) || empty($amsva_admin['password'])) {
+            throw new InvalidArgumentException('An administrator name, email and password are required for seeding.');
+        }
+
         self::seedCore();
-        self::seedSystem();
+        self::seedSystem($amsva_admin);
         self::seedTaxes();
         self::seedAttributes();
         self::seedCustomers();
@@ -125,7 +129,7 @@ final class Seed
         }
 
         $amsva_configs = [
-            'general.locale.timezone'                => 'UTC',
+            'general.locale.timezone'                => (string) Config::get('app.timezone', 'UTC'),
             'catalog.products.listing_mode'          => 'grid',
             'catalog.products.products_per_page'     => '12',
             'catalog.products.sort_by'               => 'created_at-desc',
@@ -149,7 +153,7 @@ final class Seed
     /* ---------------------------------------------------------------
      | Admin users, roles, inventory sources
      * -------------------------------------------------------------*/
-    private static function seedSystem(): void
+    private static function seedSystem(array $amsva_admin): void
     {
         $amsva_role_id = Db::insert('roles', [
             'name' => 'Administrator', 'description' => 'Full access to every area of the store.',
@@ -162,9 +166,9 @@ final class Seed
         ]);
 
         Db::insert('core_users', [
-            'name'      => 'AMSVA Admin',
-            'email'     => 'admin@amsva.test',
-            'password'  => Helper::hash('admin123'),
+            'name'      => (string) $amsva_admin['name'],
+            'email'     => (string) $amsva_admin['email'],
+            'password'  => Helper::hash((string) $amsva_admin['password']),
             'api_token' => Helper::token(40),
             'status'    => 1,
             'role_id'   => $amsva_role_id,

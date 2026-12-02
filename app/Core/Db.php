@@ -23,6 +23,9 @@ final class Db
         $amsva_config = Config::get('db');
 
         $amsva_driver = strtolower((string) ($amsva_config['driver'] ?? 'sqlite'));
+        if (! in_array($amsva_driver, ['sqlite', 'mysql'], true) || ! in_array($amsva_driver, PDO::getAvailableDrivers(), true)) {
+            throw new RuntimeException('The selected database PDO driver is not available. Enable the appropriate PHP extension.');
+        }
         self::$amsva_driver = $amsva_driver;
 
         if ($amsva_driver === 'mysql') {
@@ -57,8 +60,8 @@ final class Db
                 PDO::ATTR_EMULATE_PREPARES   => false,
             ]);
         } catch (PDOException $amsva_exception) {
-            http_response_code(500);
-            exit('Database connection failed: ' . htmlspecialchars($amsva_exception->getMessage(), ENT_QUOTES, 'UTF-8'));
+            // Do not print connection strings or credentials in an HTTP response.
+            throw new RuntimeException('Database connection failed. Check the server details, credentials, database and PDO driver.', 0, $amsva_exception);
         }
 
         if (self::$amsva_driver === 'mysql') {

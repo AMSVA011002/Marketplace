@@ -17,7 +17,7 @@ DirectoryIndex index.php
     # 1. Never serve sources, configuration or private storage over HTTP.
     RewriteRule ^(app|database|views)(/|$) - [F,L]
     RewriteRule ^config\.php$ - [F,L]
-    RewriteRule ^storage/(database|logs|sessions|cache)(/|$) - [F,L]
+    RewriteRule ^storage/(config|database|logs|sessions|cache)(/|$) - [F,L]
 
     # The installer is only useful before the store exists; lock it afterwards.
     RewriteCond %{DOCUMENT_ROOT}/storage/installed -f
