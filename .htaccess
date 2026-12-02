@@ -8,7 +8,6 @@
 # nginx users: see README.md → "Deployment → nginx".
 # ---------------------------------------------------------------------------
 
-Options -Indexes
 DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
@@ -49,8 +48,6 @@ DirectoryIndex index.php
     ExpiresByType font/woff2 "access plus 30 days"
 </IfModule>
 
-# PHP defaults that shared hosts frequently ship too low.
-<IfModule mod_php.c>
-    php_value upload_max_filesize 16M
-    php_value post_max_size 20M
-</IfModule>
+# Configure PHP upload limits and disable directory listings in the hosting
+# control panel or server configuration; shared hosts may reject those
+# directives in .htaccess with HTTP 500.
