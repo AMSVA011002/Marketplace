@@ -34,6 +34,7 @@ $amsva_defaults = [
     'amsva_store_name' => (string) Config::get('app.name', 'Marketplace'),
     'amsva_tagline' => (string) Config::get('app.tagline', ''),
     'amsva_timezone' => (string) Config::get('app.timezone', 'UTC'),
+    'amsva_base_currency' => (string) Config::get('store.base_currency', 'USD'),
     'amsva_driver' => (string) Config::get('db.driver', 'sqlite'),
     'amsva_sqlite_file' => basename((string) Config::get('db.sqlite')),
     'amsva_db_host' => (string) Config::get('db.host', '127.0.0.1'),
@@ -115,6 +116,9 @@ if ($amsva_requested && (! $amsva_installed || ($amsva_can_reinstall && $amsva_r
     if (! in_array($amsva_values['amsva_timezone'], timezone_identifiers_list(DateTimeZone::ALL_WITH_BC), true)) {
         $amsva_errors[] = 'Choose a valid PHP timezone.';
     }
+    if (! in_array($amsva_values['amsva_base_currency'], ['USD', 'EUR', 'GBP', 'LKR'], true)) {
+        $amsva_errors[] = 'Choose a supported base currency.';
+    }
     if (! in_array($amsva_values['amsva_driver'], ['sqlite', 'mysql'], true)) {
         $amsva_errors[] = 'Choose SQLite or MySQL / MariaDB.';
     }
@@ -161,6 +165,7 @@ if ($amsva_requested && (! $amsva_installed || ($amsva_can_reinstall && $amsva_r
             $amsva_driver = $amsva_values['amsva_driver'];
             $amsva_override = [
                 'app' => ['name' => $amsva_values['amsva_store_name'], 'tagline' => $amsva_values['amsva_tagline'], 'timezone' => $amsva_values['amsva_timezone'], 'key' => $amsva_installed ? (string) Config::get('app.key') : 'amsva_base64:' . base64_encode(random_bytes(32))],
+                'store' => ['base_currency' => $amsva_values['amsva_base_currency']],
                 'db' => ['driver' => $amsva_driver, 'host' => $amsva_values['amsva_db_host'], 'port' => (int) $amsva_values['amsva_db_port'], 'database' => $amsva_values['amsva_db_name'], 'username' => $amsva_values['amsva_db_user'], 'password' => $amsva_db_password, 'socket' => $amsva_values['amsva_db_socket'] !== '' ? $amsva_values['amsva_db_socket'] : null, 'sqlite' => Config::rootPath() . '/storage/database/' . $amsva_values['amsva_sqlite_file']],
                 'mail' => ['transport' => $amsva_values['amsva_mail_transport'], 'from' => ['address' => $amsva_values['amsva_mail_from'], 'name' => $amsva_values['amsva_mail_name']]],
             ];
@@ -280,6 +285,7 @@ if ($amsva_is_cli) {
             <div class="col-md-6"><label class="form-label" for="amsva_store_name">Store name</label><input class="form-control" id="amsva_store_name" name="amsva_store_name" required maxlength="120" value="<?= View::e($amsva_values['amsva_store_name']) ?>"></div>
             <div class="col-md-6"><label class="form-label" for="amsva_tagline">Tagline</label><input class="form-control" id="amsva_tagline" name="amsva_tagline" maxlength="255" value="<?= View::e($amsva_values['amsva_tagline']) ?>"></div>
             <div class="col-md-6"><label class="form-label" for="amsva_timezone">Timezone</label><select class="form-select" id="amsva_timezone" name="amsva_timezone"><?php foreach (timezone_identifiers_list(DateTimeZone::ALL_WITH_BC) as $amsva_timezone): ?><option value="<?= View::e($amsva_timezone) ?>" <?= $amsva_values['amsva_timezone'] === $amsva_timezone ? 'selected' : '' ?>><?= View::e($amsva_timezone) ?></option><?php endforeach; ?></select></div>
+            <div class="col-md-6"><label class="form-label" for="amsva_base_currency">Store base currency</label><select class="form-select" id="amsva_base_currency" name="amsva_base_currency"><?php foreach (['USD', 'EUR', 'GBP', 'LKR'] as $amsva_currency): ?><option value="<?= View::e($amsva_currency) ?>" <?= $amsva_values['amsva_base_currency'] === $amsva_currency ? 'selected' : '' ?>><?= View::e($amsva_currency) ?></option><?php endforeach; ?></select><div class="form-text">Choose before entering real prices and transactions; amounts are not converted automatically.</div></div>
         </div></section>
         <section class="amsva-install-section"><h2 class="h5">Database</h2><p class="text-muted small">Use an empty MySQL / MariaDB database created by your host, or SQLite for a file-based installation. Microsoft SQL Server is not supported.</p><div class="row g-3">
             <div class="col-md-6"><label class="form-label" for="amsva_driver">Database type</label><select class="form-select" id="amsva_driver" name="amsva_driver"><option value="sqlite" <?= $amsva_values['amsva_driver'] === 'sqlite' ? 'selected' : '' ?>>SQLite</option><option value="mysql" <?= $amsva_values['amsva_driver'] === 'mysql' ? 'selected' : '' ?>>MySQL / MariaDB</option></select></div>

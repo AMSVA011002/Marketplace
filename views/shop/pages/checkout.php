@@ -387,7 +387,7 @@ $amsva_country_selected = (string) ($amsva_billing['country'] ?? ($amsva_shippin
                         </div>
                     <?php endif; ?>
                     <div class="amsva-summary-row">
-                        <span>Tax</span>
+                        <span>Tax <small class="text-muted">(based on saved destination)</small></span>
                         <span><?= View::e(Helper::money($amsva_summary['amsva_tax'])) ?></span>
                     </div>
                     <div class="amsva-summary-total">

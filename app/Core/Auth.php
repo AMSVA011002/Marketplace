@@ -179,6 +179,21 @@ final class Auth
         Session::regenerate();
     }
 
+    /** A finance user cannot inherit unrelated admin rights, even on an 'all' role. */
+    public static function financeStaff(): bool
+    {
+        $amsva_user = self::admin();
+        return $amsva_user !== null && (int) ($amsva_user['status'] ?? 0) === 1
+            && in_array((string) ($amsva_user['role_name'] ?? ''), ['Finance Manager', 'Finance Executive', 'Finance Assistant'], true);
+    }
+
+    public static function financeAccess(): bool
+    {
+        $amsva_user = self::admin();
+        return self::financeStaff() || ($amsva_user !== null && (int) ($amsva_user['status'] ?? 0) === 1
+            && ($amsva_user['role_name'] ?? '') === 'Administrator' && ($amsva_user['role_permission_type'] ?? '') === 'all');
+    }
+
     /** Does the signed-in admin have access to the given permission key? */
     public static function adminCan(string $amsva_permission): bool
     {

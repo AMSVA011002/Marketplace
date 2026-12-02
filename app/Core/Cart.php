@@ -166,7 +166,9 @@ final class Cart
         }
 
         $amsva_price = Catalog::finalPrice($amsva_product);
-        $amsva_tax_percent = Catalog::taxPercent($amsva_product);
+        $amsva_tax_address = self::address('shipping') ?? self::address('billing');
+        $amsva_tax_country = strtoupper(trim((string) ($amsva_tax_address['country'] ?? '')));
+        $amsva_tax_percent = $amsva_tax_country === '' ? 0.0 : Catalog::taxPercent($amsva_product, $amsva_tax_country);
 
         $amsva_item_id = Db::insert('cart_items', [
             'quantity'        => $amsva_qty,
@@ -670,6 +672,37 @@ final class Cart
         $amsva_total    = self::subtotal() - self::discountAmount() + $amsva_shipping - self::shippingDiscount() + self::taxAmount();
 
         return round(max(0, $amsva_total), 4);
+    }
+
+    /** Refresh tax rates for the destination. Existing orders retain their snapshots. */
+    public static function refreshTaxRates(): bool
+    {
+        $amsva_address = self::address('shipping') ?? self::address('billing');
+        $amsva_country = strtoupper(trim((string) ($amsva_address['country'] ?? '')));
+        if ($amsva_country === '') {
+            return false;
+        }
+        $amsva_changed = false;
+        foreach (self::items() as $amsva_item) {
+            $amsva_product = $amsva_item['product'] ?? null;
+            if (! is_array($amsva_product)) { continue; }
+            $amsva_rate = Catalog::taxPercent($amsva_product, $amsva_country);
+            if (abs((float) $amsva_item['tax_percent'] - $amsva_rate) > 0.00001) {
+                Db::update('cart_items', ['tax_percent' => $amsva_rate, 'updated_at' => Db::now()], '`id` = ?', [(int) $amsva_item['id']]);
+                $amsva_changed = true;
+            }
+        }
+        return $amsva_changed;
+    }
+
+    /** Fingerprint the tax rates displayed on checkout so changed rates must be reviewed. */
+    public static function taxFingerprint(): string
+    {
+        $amsva_rates = [];
+        foreach (self::items() as $amsva_item) {
+            $amsva_rates[] = [(int) $amsva_item['id'], (string) $amsva_item['tax_percent']];
+        }
+        return hash('sha256', (string) json_encode($amsva_rates));
     }
 
     /** Persist the computed totals back onto the cart row. */

@@ -316,6 +316,9 @@ final class Catalog
     public static function taxPercent(array $amsva_product, string $amsva_country = 'US'): float
     {
         $amsva_tax_category_id = (int) ($amsva_product['tax_category_id'] ?? 0);
+        if ($amsva_tax_category_id === 0 && (int) ($amsva_product['parent_id'] ?? 0) > 0) {
+            $amsva_tax_category_id = (int) Db::value('SELECT `tax_category_id` FROM `products` WHERE `id` = ?', [(int) $amsva_product['parent_id']], 0);
+        }
 
         if ($amsva_tax_category_id === 0) {
             return 0.0;
@@ -326,8 +329,8 @@ final class Catalog
                INNER JOIN `tax_mappings` m ON m.`tax_rate_id` = r.`id`
               WHERE m.`tax_category_id` = ?
                 AND (r.`country` = ? OR r.`country` = "" OR r.`country` IS NULL)
-              ORDER BY r.`id` DESC LIMIT 1',
-            [$amsva_tax_category_id, $amsva_country],
+              ORDER BY CASE WHEN r.`country` = ? THEN 0 ELSE 1 END, r.`id` DESC LIMIT 1',
+            [$amsva_tax_category_id, $amsva_country, $amsva_country],
             0
         );
 

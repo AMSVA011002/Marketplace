@@ -68,6 +68,21 @@ final class Schema
         return $amsva_sql;
     }
 
+    /** Idempotent, non-destructive finance upgrade for existing installations. */
+    public static function financeStatements(string $amsva_driver): array
+    {
+        $amsva_spec = self::definition()['finance_entries'];
+        $amsva_statements = [self::createTable($amsva_driver, 'finance_entries', $amsva_spec)];
+        if ($amsva_driver === 'sqlite') {
+            foreach (self::indexStatements($amsva_driver) as $amsva_statement) {
+                if (str_contains($amsva_statement, ' ON `finance_entries` ')) {
+                    $amsva_statements[] = $amsva_statement;
+                }
+            }
+        }
+        return $amsva_statements;
+    }
+
     /** Extra statements that must run after the tables (SQLite indexes). */
     public static function indexStatements(string $amsva_driver): array
     {

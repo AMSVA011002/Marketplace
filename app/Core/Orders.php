@@ -397,8 +397,11 @@ final class Orders
 
         $amsva_invoiced_before = (float) Db::value('SELECT COALESCE(SUM(`total_qty`), 0) FROM `order_invoices` WHERE `order_id` = ?', [$amsva_order_id], 0);
         $amsva_order_qty      = (float) $amsva_order['total_qty_ordered'];
-        $amsva_shipped_ratio  = $amsva_order_qty > 0 ? ($amsva_invoiced_before + $amsva_total_qty) / $amsva_order_qty : 1;
-        $amsva_shipping_amount = round((float) $amsva_order['shipping_amount'] * $amsva_shipped_ratio, 4);
+        $amsva_shipped_ratio  = $amsva_order_qty > 0 ? min(1, ($amsva_invoiced_before + $amsva_total_qty) / $amsva_order_qty) : 1;
+        // Allocate only the remaining share of shipping, not the cumulative
+        // share on every partial invoice (which double-counted revenue).
+        $amsva_shipping_before = (float) Db::value('SELECT COALESCE(SUM(`shipping_amount`), 0) FROM `order_invoices` WHERE `order_id` = ?', [$amsva_order_id], 0);
+        $amsva_shipping_amount = max(0, round((float) $amsva_order['shipping_amount'] * $amsva_shipped_ratio - $amsva_shipping_before, 4));
 
         $amsva_invoice_id = Db::insert('order_invoices', [
             'order_id'        => $amsva_order_id,
