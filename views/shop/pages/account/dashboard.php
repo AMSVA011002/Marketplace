@@ -44,6 +44,26 @@ $amsva_default_address ??= ($amsva_addresses[0] ?? null);
             </div>
 
             <div class="col-lg-9">
+                <?php if (empty($amsva_customer['email'])): ?>
+                <div class="amsva-panel mb-4"><p class="mb-0">Please <a href="<?= View::e($amsva_base_url) ?>customer/account/profile">add your name and contact email</a> to complete your profile.</p></div>
+                <?php endif; ?>
+                <?php if (array_filter(array_keys(SocialAuth::PROVIDERS), static fn ($provider) => SocialAuth::config($provider) !== null)): ?>
+                <section class="amsva-panel mb-4" aria-labelledby="amsvaSocialHeading">
+                    <h2 class="amsva-panel-title" id="amsvaSocialHeading">Connected sign-in methods</h2>
+                    <p class="small text-muted">Connect an account to use it for future sign-ins. Your password is required to connect or disconnect. <?php if (empty($amsva_customer['password'])): ?><a href="<?= View::e($amsva_base_url) ?>customer/account/profile">Set a password first.</a><?php endif; ?></p>
+                    <?php foreach (SocialAuth::PROVIDERS as $amsva_provider => $amsva_label): ?>
+                        <?php if (SocialAuth::config($amsva_provider) === null) continue; $amsva_connected = in_array($amsva_provider, $amsva_social_connected ?? [], true); ?>
+                        <form class="amsva-connect-form" method="post" action="<?= View::e($amsva_base_url) ?>customer/social/<?= View::e($amsva_provider) ?>/<?= $amsva_connected ? 'unlink' : 'start' ?>">
+                            <?= Auth::csrfField() ?>
+                            <strong><img class="amsva-provider-icon" src="<?= View::e(Helper::asset('img/social/' . $amsva_provider . '.svg')) ?>" alt="" width="20" height="20"><?= View::e($amsva_label) ?> <small><?= $amsva_connected ? 'Connected' : 'Not connected' ?></small></strong>
+                            <label class="visually-hidden" for="password-<?= View::e($amsva_provider) ?>">Account password for <?= View::e($amsva_label) ?></label>
+                            <input class="form-amsva-control" id="password-<?= View::e($amsva_provider) ?>" type="password" name="password" placeholder="Account password" autocomplete="current-password" required <?= empty($amsva_customer['password']) ? 'disabled' : '' ?>>
+                            <button class="btn btn-amsva-outline btn-amsva-sm" type="submit" <?= empty($amsva_customer['password']) ? 'disabled' : '' ?>><?= $amsva_connected ? 'Disconnect' : 'Connect' ?></button>
+                        </form>
+                    <?php endforeach; ?>
+                </section>
+                <?php endif; ?>
+
                 <div class="row g-3 mb-4">
                     <div class="col-6 col-md-3">
                         <a class="amsva-stat" href="<?= View::e($amsva_base_url) ?>customer/account/orders">

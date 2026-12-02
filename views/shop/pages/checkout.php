@@ -51,7 +51,7 @@ $amsva_country_selected = (string) ($amsva_billing['country'] ?? ($amsva_shippin
                 </p>
             <?php else: ?>
                 <p class="text-muted mb-0">
-                    Signed in as <strong><?= View::e($amsva_customer['email']) ?></strong> ·
+                    Signed in as <strong><?= View::e($amsva_customer['email'] ?: $amsva_customer['first_name']) ?></strong> ·
                     <a href="<?= View::e($amsva_base_url) ?>customer/account">My Account</a>
                 </p>
             <?php endif; ?>

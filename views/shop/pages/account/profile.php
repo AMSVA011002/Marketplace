@@ -63,13 +63,15 @@ $amsva_customer = $amsva_customer ?? [];
                     </div>
 
                     <div class="amsva-panel mb-4">
-                        <h2 class="amsva-panel-title mb-1">Change Password</h2>
-                        <p class="text-muted small mb-4">Leave blank to keep your current password.</p>
+                        <h2 class="amsva-panel-title mb-1"><?= empty($amsva_customer['password']) ? 'Set Password' : 'Change Password' ?></h2>
+                        <p class="text-muted small mb-4"><?= empty($amsva_customer['password']) ? 'Optional: set a password within 10 minutes of signing in with your social account to enable password login and manage connected providers.' : 'Leave blank to keep your current password.' ?></p>
                         <div class="row g-3">
+                            <?php if (! empty($amsva_customer['password'])): ?>
                             <div class="col-md-4">
                                 <label class="form-amsva-label" for="amsvaProfileCurrent">Current Password</label>
                                 <input class="form-amsva-control" type="password" id="amsvaProfileCurrent" name="current_password" autocomplete="current-password">
                             </div>
+                            <?php endif; ?>
                             <div class="col-md-4">
                                 <label class="form-amsva-label" for="amsvaProfileNew">New Password</label>
                                 <div class="amsva-password">

@@ -22,6 +22,10 @@ DirectoryIndex index.php
     RewriteCond %{DOCUMENT_ROOT}/storage/installed -f
     RewriteRule ^install\.php$ - [F,L]
 
+    # Catalog uploads are public images only; never execute or expose other files.
+    RewriteCond %{REQUEST_URI} !\.(jpe?g|png|gif|webp)$ [NC]
+    RewriteRule ^assets/img/(products|categories|brands)/ - [F,L,NC]
+
     # 2. Real files and directories (assets, uploaded product images, …) as-is.
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d

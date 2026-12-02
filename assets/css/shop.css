@@ -551,22 +551,34 @@ select.form-amsva-control { appearance: none; background-image: url("data:image/
 
 /* ---------------------------------------------------------------- footer */
 .amsva-footer { background: var(--amsva-light); margin-top: 64px; border-top: 1px solid var(--amsva-border); }
-.amsva-footer-main { display: grid; grid-template-columns: 1.4fr repeat(auto-fit, minmax(140px, 1fr)); gap: 34px; padding-block: 52px; }
-@media (max-width: 991.98px) { .amsva-footer-main { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
-.amsva-footer-brand p { font-size: 13px; color: var(--amsva-muted); margin-top: 14px; max-width: 320px; }
-.amsva-footer h4 { font-size: 13px; font-weight: 600; color: var(--amsva-navy); text-transform: uppercase; letter-spacing: .7px; margin-bottom: 15px; }
-.amsva-footer ul { list-style: none; padding: 0; margin: 0; }
-.amsva-footer li { margin-bottom: 10px; }
+.amsva-footer-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 7vw, 100px); padding: 54px 0 24px; }
+.amsva-footer-brand p { font-size: 14px; color: var(--amsva-muted); margin: 18px 0; max-width: 320px; line-height: 1.8; }
+.amsva-footer h4 { font-size: 13px; font-weight: 600; color: var(--amsva-navy); text-transform: uppercase; letter-spacing: .7px; margin-bottom: 14px; }
+.amsva-footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 26px; }
+.amsva-footer-links section { width: 100%; }
+.amsva-footer ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 9px 22px; }
 .amsva-footer li a { font-size: 13.5px; color: var(--amsva-text); }
-.amsva-footer li a:hover { color: var(--amsva-navy); }
+.amsva-footer li a:hover { color: var(--amsva-navy); text-decoration: underline; }
 .amsva-footer-bottom { border-top: 1px solid var(--amsva-border); padding-block: 20px; display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--amsva-muted); }
-.amsva-social { display: flex; gap: 8px; }
-.amsva-social a { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--amsva-border); display: flex; align-items: center; justify-content: center; color: var(--amsva-navy); font-size: 14px; }
-.amsva-social a:hover { background: var(--amsva-navy); color: #fff; border-color: var(--amsva-navy); }
-
-.amsva-newsletter { display: flex; gap: 10px; max-width: 330px; margin-top: 16px; }
-.amsva-newsletter input { flex: 1; border: 1px solid var(--amsva-border); border-radius: 9px; padding: 10px 14px; font-size: 13px; font-family: inherit; background: #fff; }
-.amsva-newsletter input:focus { outline: none; border-color: var(--amsva-navy); }
+.amsva-social { display: flex; align-items: center; gap: 10px; }
+.amsva-social a { width: 38px; height: 38px; border-radius: 50%; background: #fff; border: 1px solid var(--amsva-border); display: flex; align-items: center; justify-content: center; transition: transform .2s, box-shadow .2s; }
+.amsva-social a:hover { transform: translateY(-2px); box-shadow: var(--amsva-shadow-sm); }
+.amsva-social a img { width: 20px; height: 20px; object-fit: contain; display: block; }
+.amsva-footer-connect { padding: 26px 0 40px; text-align: center; }
+.amsva-footer-connect p { color: var(--amsva-muted); font-size: 13.5px; }
+.amsva-newsletter { display: flex; gap: 10px; width: min(100%, 430px); margin: 20px auto 30px; }
+.amsva-newsletter input { flex: 1; min-width: 0; border: 1px solid var(--amsva-border); border-radius: 9px; padding: 11px 14px; font-size: 13px; font-family: inherit; background: #fff; }
+.amsva-newsletter input:focus { outline: 2px solid #b5c9f4; border-color: var(--amsva-navy); }
+.amsva-payment-strip { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.amsva-payment-mark { display: flex; align-items: center; justify-content: center; flex: 0 0 50px; width: 50px; height: 32px; background: #fff; border: 1px solid var(--amsva-border); border-radius: 5px; overflow: hidden; }
+.amsva-payment-mark img { display: block; width: 42px; height: 26px; max-width: 100%; object-fit: contain; }
+.amsva-footer-connect .amsva-payment-note { font-size: 11.5px; margin: 10px 0 0; }
+@media (max-width: 767.98px) {
+    .amsva-footer-main { grid-template-columns: 1fr; gap: 30px; padding-top: 38px; }
+    .amsva-footer-links { gap: 22px; }
+    .amsva-footer-bottom { justify-content: center; text-align: center; }
+}
+@media (max-width: 400px) { .amsva-newsletter { flex-direction: column; } .amsva-newsletter button { width: 100%; } }
 
 /* ------------------------------------------------------------ mini cart */
 .amsva-minicart { width: 380px; max-width: 92vw; }
@@ -823,3 +835,39 @@ select.form-amsva-control { appearance: none; background-image: url("data:image/
 .amsva-review-title { font-weight: 600; color: var(--amsva-navy); font-size: 14px; }
 .amsva-review-meta { font-size: 12px; color: var(--amsva-muted); }
 .amsva-review-body { margin-top: 10px; font-size: 13.5px; color: var(--amsva-text); }
+
+/* Customer sign-in and connected providers */
+.amsva-auth-divider { display: flex; align-items: center; gap: 14px; margin: 26px 0 14px; color: var(--amsva-muted); font-size: 12px; }
+.amsva-auth-divider::before, .amsva-auth-divider::after { content: ''; height: 1px; background: var(--amsva-border); flex: 1; }
+.amsva-social-login { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.amsva-social-login form { width: min(100%, 230px); margin: 0; }
+.amsva-social-login-button { appearance: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 4px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--amsva-navy); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
+.amsva-social-login-button:not(:disabled):hover span { text-decoration: underline; }
+.amsva-social-login-button:focus-visible { outline: 2px solid var(--amsva-blue); outline-offset: 2px; }
+.amsva-social-login-button:disabled { color: var(--amsva-muted); cursor: not-allowed; }
+.amsva-provider-icon { width: 20px; height: 20px; flex: 0 0 20px; object-fit: contain; display: inline-block; }
+.amsva-social-help { color: var(--amsva-muted); font-size: 12px; line-height: 1.7; margin: 20px auto 0; max-width: 360px; text-align: center; }
+.amsva-connect-form { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--amsva-border); }
+.amsva-connect-form strong { display: flex; align-items: center; gap: 8px; flex: 1; font-size: 14px; }
+.amsva-connect-form strong small { color: var(--amsva-muted); font-weight: 400; }
+.amsva-connect-form input { width: min(210px, 35%); }
+@media (max-width: 575.98px) { .amsva-connect-form { flex-wrap: wrap; } .amsva-connect-form strong { flex-basis: 100%; } .amsva-connect-form input { flex: 1; width: auto; min-width: 0; } }
+
+/* Keep authentication content from shrinking to its intrinsic flex width. */
+.amsva-auth > .amsva-container { width: 100%; }
+.amsva-login-wrap { width: 100%; max-width: 600px; margin-inline: auto; }
+.amsva-auth--login .amsva-auth-card { padding: 40px; }
+.amsva-auth--login .amsva-heading { font-size: 30px; line-height: 1.25; }
+.amsva-login-intro { margin: 8px 0 28px; color: #4b5563; font-size: 15px; line-height: 1.6; text-align: center; }
+.amsva-login-field { margin-bottom: 22px; }
+.amsva-auth--login .form-amsva-label { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.amsva-auth--login .form-amsva-control { min-height: 50px; font-size: 16px; border-color: #9ca3af; }
+.amsva-auth--login .form-amsva-control:focus { border-color: var(--amsva-navy); }
+.amsva-auth--login .btn-amsva-primary { min-height: 50px; font-size: 16px; }
+.amsva-login-label-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; }
+.amsva-login-label-row a { font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+.amsva-auth--login .amsva-social-help { font-size: 13px; }
+@media (max-width: 575.98px) {
+    .amsva-auth--login .amsva-auth-card { padding: 28px 20px; }
+    .amsva-auth--login .amsva-heading { font-size: 27px; }
+}

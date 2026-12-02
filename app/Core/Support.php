@@ -38,6 +38,9 @@ final class Helper
             return $amsva_path;
         }
 
+        if (str_starts_with($amsva_path, 'assets/img/')) {
+            return self::url('/' . $amsva_path);
+        }
         return self::url('/storage/uploads/' . ltrim($amsva_path, '/'));
     }
 

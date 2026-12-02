@@ -48,43 +48,40 @@ $amsva_footer_links = [
     <div class="amsva-container">
         <div class="amsva-footer-main">
             <div class="amsva-footer-brand">
-                <a class="amsva-logo" href="<?= View::e($amsva_base_url) ?>">
-                    <img src="<?= View::e(Helper::asset('img/logo.svg')) ?>" alt="AMSVA Marketplace" width="131" height="29">
-                </a>
-                <p>
-                    A Bagisto style eCommerce storefront and admin panel rebuilt with PHP, MySQL, HTML, CSS,
-                    JavaScript and Bootstrap <?= View::e(AMSVA_BOOTSTRAP_VERSION) ?>. Shop electronics, fashion,
-                    home &amp; living, books, sports and beauty in one place.
-                </p>
-                <div class="amsva-social">
-                    <a href="#" aria-label="Facebook"><i class="bi bi-facebook"></i></a>
-                    <a href="#" aria-label="Twitter / X"><i class="bi bi-twitter-x"></i></a>
-                    <a href="#" aria-label="Instagram"><i class="bi bi-instagram"></i></a>
-                    <a href="#" aria-label="YouTube"><i class="bi bi-youtube"></i></a>
+                <a class="amsva-logo" href="<?= View::e($amsva_base_url) ?>"><img src="<?= View::e(Helper::asset('img/logo.svg')) ?>" alt="AMSVA Marketplace" width="131" height="29"></a>
+                <p>Discover great products, thoughtful service and everyday inspiration at <?= View::e((string) Config::get('app.name', 'AMSVA Marketplace')) ?>.</p>
+                <div class="amsva-social" aria-label="Social media">
+                    <a href="#" aria-label="Facebook" class="amsva-social-facebook"><img src="<?= View::e(Helper::asset('img/social/facebook.svg')) ?>" alt="" width="20" height="20"></a>
+                    <a href="#" aria-label="X" class="amsva-social-x"><img src="<?= View::e(Helper::asset('img/social/x.svg')) ?>" alt="" width="20" height="20"></a>
+                    <a href="#" aria-label="Instagram" class="amsva-social-instagram"><img src="<?= View::e(Helper::asset('img/social/instagram.svg')) ?>" alt="" width="20" height="20"></a>
+                    <a href="#" aria-label="YouTube" class="amsva-social-youtube"><img src="<?= View::e(Helper::asset('img/social/youtube.svg')) ?>" alt="" width="20" height="20"></a>
                 </div>
             </div>
-
-            <?php foreach ($amsva_footer_links as $amsva_column): ?>
-                <div>
-                    <h4><?= View::e($amsva_column['title']) ?></h4>
-                    <ul>
+            <nav class="amsva-footer-links" aria-label="Footer navigation">
+                <?php foreach ($amsva_footer_links as $amsva_column): ?>
+                    <section><h4><?= View::e($amsva_column['title']) ?></h4><ul>
                         <?php foreach ($amsva_column['links'] as $amsva_link): ?>
                             <li><a href="<?= View::e($amsva_base_url . ltrim($amsva_link['url'], '/')) ?>"><?= View::e($amsva_link['label']) ?></a></li>
                         <?php endforeach; ?>
-                    </ul>
-                </div>
-            <?php endforeach; ?>
-
-            <div>
-                <h4>Newsletter</h4>
-                <p class="text-muted small mb-0">Get the latest products and offers straight to your inbox.</p>
-                <form class="amsva-newsletter mt-3" data-amsva-newsletter novalidate>
-                    <label class="visually-hidden" for="amsva-footer-email">Email address</label>
-                    <input type="email" id="amsva-footer-email" name="email" placeholder="Your email address" required>
-                    <button class="btn btn-amsva-primary btn-amsva-sm" type="submit">Subscribe</button>
-                </form>
-            </div>
+                    </ul></section>
+                <?php endforeach; ?>
+            </nav>
         </div>
+        <section class="amsva-footer-connect" aria-labelledby="amsvaNewsletterHeading">
+            <h4 id="amsvaNewsletterHeading">Stay in the loop</h4>
+            <p>Get the latest products and offers straight to your inbox.</p>
+            <form class="amsva-newsletter" data-amsva-newsletter>
+                <label class="visually-hidden" for="amsva-footer-email">Email address</label>
+                <input type="email" id="amsva-footer-email" name="email" placeholder="Your email address" required>
+                <button class="btn btn-amsva-primary" type="submit">Subscribe</button>
+            </form>
+            <div class="amsva-payment-strip" aria-label="Payment brands">
+                <?php foreach (['visa.svg' => 'Visa', 'mastercard.svg' => 'Mastercard', 'american-express.svg' => 'American Express', 'discover.svg' => 'Discover', 'google-pay.svg' => 'Google Pay', 'koko.png' => 'Koko', 'payzy.png' => 'Payzy', 'mintpay.webp' => 'Mintpay'] as $amsva_file => $amsva_name): ?>
+                    <span class="amsva-payment-mark"><img src="<?= View::e(Helper::asset('img/payment/' . $amsva_file)) ?>" alt="<?= View::e($amsva_name) ?>" width="42" height="26" loading="lazy" style="object-fit: contain"></span>
+                <?php endforeach; ?>
+            </div>
+            <p class="amsva-payment-note">Payment availability depends on the options shown at checkout.</p>
+        </section>
 
         <div class="amsva-footer-bottom">
             <span>&copy; <?= date('Y') ?> <?= View::e((string) Config::get('app.name', 'AMSVA Marketplace')) ?>. All rights reserved.</span>

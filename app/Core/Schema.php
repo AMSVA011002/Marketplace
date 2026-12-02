@@ -83,6 +83,38 @@ final class Schema
         return $amsva_statements;
     }
 
+    /** Non-destructive catalog tables for existing installations. */
+    public static function catalogStatements(string $amsva_driver): array
+    {
+        $amsva_definition = self::definition();
+        $amsva_statements = [];
+        foreach (['brands', 'product_brands'] as $amsva_table) {
+            $amsva_statements[] = self::createTable($amsva_driver, $amsva_table, $amsva_definition[$amsva_table]);
+        }
+        if ($amsva_driver === 'sqlite') {
+            foreach (self::indexStatements($amsva_driver) as $amsva_statement) {
+                if (str_contains($amsva_statement, ' ON `brands` ') || str_contains($amsva_statement, ' ON `product_brands` ') || str_contains($amsva_statement, '`products_sku_unique`')) {
+                    $amsva_statements[] = $amsva_statement;
+                }
+            }
+        }
+        return $amsva_statements;
+    }
+
+    /** Create social identity storage without altering existing accounts. */
+    public static function socialStatements(string $amsva_driver): array
+    {
+        $amsva_statements = [self::createTable($amsva_driver, 'customer_social_identities', self::definition()['customer_social_identities'])];
+        if ($amsva_driver === 'sqlite') {
+            foreach (self::indexStatements($amsva_driver) as $amsva_statement) {
+                if (str_contains($amsva_statement, ' ON `customer_social_identities` ')) {
+                    $amsva_statements[] = $amsva_statement;
+                }
+            }
+        }
+        return $amsva_statements;
+    }
+
     /** Extra statements that must run after the tables (SQLite indexes). */
     public static function indexStatements(string $amsva_driver): array
     {
@@ -104,7 +136,12 @@ final class Schema
 
         foreach (self::definition() as $amsva_table => $amsva_spec) {
             foreach (self::uniqueIndexes((string) $amsva_table, (array) $amsva_spec) as [$amsva_name, $amsva_columns]) {
-                $amsva_statements[] = sprintf('CREATE UNIQUE INDEX IF NOT EXISTS `%s` ON `%s` (`%s`)', $amsva_name, $amsva_table, $amsva_columns);
+                // SKU matching must be case-insensitive on SQLite as it is on the MySQL collation.
+                if ($amsva_table === 'products' && $amsva_name === 'products_sku_unique') {
+                    $amsva_statements[] = 'CREATE UNIQUE INDEX IF NOT EXISTS `products_sku_unique` ON `products` (`sku` COLLATE NOCASE)';
+                } else {
+                    $amsva_statements[] = sprintf('CREATE UNIQUE INDEX IF NOT EXISTS `%s` ON `%s` (`%s`)', $amsva_name, $amsva_table, $amsva_columns);
+                }
             }
         }
 

@@ -112,6 +112,7 @@ $amsva_card_args = [
                 </div>
 
                 <h1 class="amsva-pdp-name"><?= View::e($amsva_product['name']) ?></h1>
+                <?php if (! empty($amsva_brand)): ?><p class="text-muted">Brand: <?= View::e($amsva_brand['name']) ?></p><?php endif; ?>
 
                 <div class="amsva-pdp-meta">
                     <span class="amsva-stars">

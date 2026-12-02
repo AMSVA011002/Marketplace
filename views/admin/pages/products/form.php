@@ -165,9 +165,11 @@ $amsva_tabs = [
                         </select>
                     </div>
                     <div>
-                        <label class="amsva-form-label" for="amsvaProductSku">SKU <span class="amsva-req">*</span></label>
-                        <input class="amsva-input" type="text" id="amsvaProductSku" name="sku" maxlength="191" required value="<?= View::e(strtoupper((string) $amsva_value('sku'))) ?>" placeholder="e.g. AMSVA-001">
+                        <label class="amsva-form-label" for="amsvaProductSku">SKU</label>
+                        <input class="amsva-input" type="text" id="amsvaProductSku" readonly value="<?= View::e($amsva_is_edit ? (string) $amsva_product['sku'] : 'Generated automatically on save') ?>">
+                        <div class="amsva-hint">Unique and generated automatically; existing SKUs remain unchanged.</div>
                     </div>
+                    <div><label class="amsva-form-label" for="amsvaBrand">Brand</label><select class="amsva-select" id="amsvaBrand" name="brand_id"><option value="0">— No brand —</option><?php foreach (($amsva_brands ?? []) as $amsva_brand): ?><option value="<?= (int) $amsva_brand['id'] ?>" <?= (int) ($amsva_old['brand_id'] ?? $amsva_brand_id ?? 0) === (int) $amsva_brand['id'] ? 'selected' : '' ?>><?= View::e($amsva_brand['name']) ?></option><?php endforeach; ?></select><div class="amsva-hint"><a href="<?= View::e($amsva_base_url) ?>admin/catalog/brands">Manage brands</a></div></div>
                     <div class="is-full">
                         <label class="amsva-form-label">Categories</label>
                         <div class="amsva-category-picker">
@@ -299,9 +301,9 @@ $amsva_tabs = [
             <div class="amsva-card-body">
                 <label class="amsva-dropzone d-block" data-amsva-dropzone>
                     <i class="bi bi-cloud-arrow-up"></i>
-                    <span data-amsva-dropzone-label data-amsva-default="Drop images here or click to browse (JPG, PNG, WEBP, SVG)">Drop images here or click to browse (JPG, PNG, WEBP, SVG)</span>
-                    <input type="file" name="images[]" accept="image/*" multiple>
-                </label>
+                    <span data-amsva-dropzone-label data-amsva-default="Choose images (JPEG, PNG, GIF, WEBP)">Choose images (JPEG, PNG, GIF, WEBP)</span>
+                    <input type="file" name="images[]" accept="image/jpeg,image/png,image/gif,image/webp" multiple data-amsva-image-limit="<?= max(0, 20 - count($amsva_images ?? [])) ?>">
+                </label><div class="amsva-hint">Up to 20 images total; each must be smaller than 2 MB. <?= count($amsva_images ?? []) ?> currently saved.</div>
 
                 <?php if (count($amsva_images ?? []) > 0): ?>
                     <div class="amsva-image-grid mt-4">
@@ -310,10 +312,7 @@ $amsva_tabs = [
                                 <img src="<?= View::e(Helper::upload((string) $amsva_image['path'], 'img/placeholder.png')) ?>" alt="" loading="lazy">
                                 <span class="amsva-image-tile-tag"><?= View::e($amsva_image['type']) ?></span>
                                 <div class="amsva-image-tile-actions">
-                                    <form method="post" action="<?= View::e($amsva_base_url . 'admin/catalog/products/delete-image/' . (int) $amsva_image['id']) ?>" data-amsva-confirm="Remove this image?">
-                                        <?= Auth::csrfField() ?>
-                                        <button type="submit" class="is-danger" title="Remove"><i class="bi bi-trash3"></i></button>
-                                    </form>
+                                    <button type="submit" form="amsvaDeleteImage<?= (int) $amsva_image['id'] ?>" class="is-danger" title="Remove"><i class="bi bi-trash3"></i></button>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -416,3 +415,7 @@ $amsva_tabs = [
         </div>
     </div>
 </form>
+
+<?php foreach (($amsva_images ?? []) as $amsva_image): ?>
+<form id="amsvaDeleteImage<?= (int) $amsva_image['id'] ?>" method="post" action="<?= View::e($amsva_base_url . 'admin/catalog/products/delete-image/' . (int) $amsva_image['id']) ?>" data-amsva-confirm="Remove this image?"><?= Auth::csrfField() ?></form>
+<?php endforeach; ?>

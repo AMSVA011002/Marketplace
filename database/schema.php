@@ -81,6 +81,11 @@ return [
         ],
         'indexes' => ['email', 'customer_group_id'],
     ],
+    'customer_social_identities' => [
+        'columns' => ['id' => 'pk', 'customer_id' => 'int', 'provider' => 'string:20', 'subject_hash' => 'string:64', 'created_at' => 'datetime'],
+        'indexes' => ['customer_id'],
+        'unique' => [['provider', 'subject_hash'], ['customer_id', 'provider']],
+    ],
     'customer_addresses' => [
         'columns' => [
             'id' => 'pk', 'customer_id' => 'int', 'company_name' => 'string:191', 'first_name' => 'string:100',
@@ -118,6 +123,15 @@ return [
         ],
         'indexes' => ['parent_id', 'slug', 'status'],
     ],
+    'brands' => [
+        'columns' => ['id' => 'pk', 'name' => 'string:191', 'slug' => 'string:191', 'image' => 'string:255', 'created_at' => 'datetime', 'updated_at' => 'datetime'],
+        'unique' => ['slug'],
+    ],
+    'product_brands' => [
+        'columns' => ['id' => 'pk', 'product_id' => 'int', 'brand_id' => 'int'],
+        'indexes' => ['brand_id'],
+        'unique' => ['product_id'],
+    ],
     'product_categories' => [
         'columns' => ['id' => 'pk', 'product_id' => 'int', 'category_id' => 'int'],
         'indexes' => ['product_id', 'category_id'],
@@ -151,7 +165,8 @@ return [
             'meta_description' => 'string:500', 'meta_keywords' => 'string:500', 'url_key' => 'string:191',
             'created_at' => 'datetime', 'updated_at' => 'datetime',
         ],
-        'indexes' => ['sku', 'slug', 'parent_id', 'status', 'type'],
+        'indexes' => ['slug', 'parent_id', 'status', 'type'],
+        'unique' => ['sku'],
     ],
     'product_images' => [
         'columns' => ['id' => 'pk', 'type' => 'string:30', 'path' => 'string:255', 'product_id' => 'int', 'position' => 'int'],

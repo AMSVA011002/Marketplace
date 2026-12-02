@@ -72,7 +72,7 @@ return [
         'review_requires_login'  => true,
         'review_auto_approve'    => false,
         'allow_guest_checkout'   => true,
-        'product_image_max_kb'   => 4096,
+        'product_image_max_kb'   => 4096, // Legacy Image::store limit; catalog images use a strict 2 MiB limit.
         'search_min_length'      => 3,
     ],
 
