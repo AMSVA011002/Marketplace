@@ -69,6 +69,12 @@ if (! $amsva_installed || ($amsva_can_reinstall && ($amsva_is_cli ? $amsva_reset
             $amsva_preflight_errors[] = 'Make storage/' . $amsva_folder . ' writable by PHP and reload this page.';
         }
     }
+    foreach (['products', 'categories', 'brands'] as $amsva_folder) {
+        $amsva_directory = Config::rootPath() . '/assets/img/' . $amsva_folder;
+        if ((! is_dir($amsva_directory) && ! @mkdir($amsva_directory, 0775, true)) || ! is_writable($amsva_directory)) {
+            $amsva_preflight_errors[] = 'Make assets/img/' . $amsva_folder . ' writable by PHP and reload this page.';
+        }
+    }
 }
 
 if (! $amsva_is_cli) {

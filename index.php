@@ -19,15 +19,18 @@ require __DIR__ . '/app/Core/Config.php';
 require __DIR__ . '/app/Core/Db.php';
 require __DIR__ . '/app/Core/Schema.php';
 require __DIR__ . '/app/Core/Finance.php';
+require __DIR__ . '/app/Core/CatalogAdmin.php';
 require __DIR__ . '/app/Core/Http.php';
 require __DIR__ . '/app/Core/Router.php';
 require __DIR__ . '/app/Core/Support.php';
 require __DIR__ . '/app/Core/Auth.php';
+require __DIR__ . '/app/Core/SocialAuth.php';
 require __DIR__ . '/app/Core/Catalog.php';
 require __DIR__ . '/app/Core/Cart.php';
 require __DIR__ . '/app/Core/Orders.php';
 require __DIR__ . '/app/Controllers/BaseController.php';
 require __DIR__ . '/app/Controllers/ShopController.php';
+require __DIR__ . '/app/Controllers/SocialAuthController.php';
 require __DIR__ . '/app/Controllers/AdminController.php';
 require __DIR__ . '/app/Controllers/ResourceController.php';
 require __DIR__ . '/app/Controllers/FinanceController.php';
@@ -84,6 +87,9 @@ $amsva_router->get('/checkout/success/{id}', [ShopController::class, 'checkoutSu
 
 $amsva_router->get('/customer/login', [ShopController::class, 'login']);
 $amsva_router->post('/customer/login', [ShopController::class, 'loginPost']);
+$amsva_router->post('/customer/social/{provider}/start', [SocialAuthController::class, 'start']);
+$amsva_router->get('/customer/social/{provider}/callback', [SocialAuthController::class, 'callback']);
+$amsva_router->post('/customer/social/{provider}/unlink', [SocialAuthController::class, 'unlink']);
 $amsva_router->get('/customer/register', [ShopController::class, 'register']);
 $amsva_router->post('/customer/register', [ShopController::class, 'registerPost']);
 $amsva_router->post('/customer/logout', [ShopController::class, 'logout']);
@@ -137,6 +143,14 @@ $amsva_router->post('/admin/finance/taxes/rate/{id}', [FinanceController::class,
 $amsva_router->post('/admin/finance/taxes/delete/{id}', [FinanceController::class, 'deleteRate']);
 $amsva_router->post('/admin/finance/taxes/category/delete/{id}', [FinanceController::class, 'deleteCategory']);
 $amsva_router->get('/admin/finance/export', [FinanceController::class, 'export']);
+
+$amsva_router->get('/admin/catalog/brands', [AdminController::class, 'brands']);
+$amsva_router->post('/admin/catalog/setup', [AdminController::class, 'catalogSetup']);
+$amsva_router->get('/admin/catalog/brands/create', [AdminController::class, 'brandCreate']);
+$amsva_router->post('/admin/catalog/brands/create', [AdminController::class, 'brandStore']);
+$amsva_router->get('/admin/catalog/brands/edit/{id}', [AdminController::class, 'brandEdit']);
+$amsva_router->post('/admin/catalog/brands/edit/{id}', [AdminController::class, 'brandUpdate']);
+$amsva_router->post('/admin/catalog/brands/delete/{id}', [AdminController::class, 'brandDelete']);
 
 $amsva_router->get('/admin/catalog/products', [AdminController::class, 'products']);
 $amsva_router->get('/admin/catalog/products/create', [AdminController::class, 'productCreate']);

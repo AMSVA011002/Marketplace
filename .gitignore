@@ -37,3 +37,11 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# Runtime catalog media: deployed separately with database backups.
+/assets/img/products/*
+!/assets/img/products/.gitkeep
+/assets/img/categories/*
+!/assets/img/categories/.gitkeep
+/assets/img/brands/*
+!/assets/img/brands/.gitkeep

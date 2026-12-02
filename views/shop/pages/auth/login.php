@@ -7,51 +7,53 @@
  */
 $amsva_old_email = $amsva_old_email ?? '';
 ?>
-<section class="amsva-section amsva-auth">
+<section class="amsva-section amsva-auth amsva-auth--login">
     <div class="amsva-container">
-        <div class="row justify-content-center">
-            <div class="col-md-8 col-lg-5">
+        <div class="amsva-login-wrap">
                 <div class="amsva-auth-card">
                     <h1 class="amsva-heading text-center mb-1">Sign In</h1>
-                    <p class="text-center text-muted mb-4">Welcome back! Please enter your details.</p>
+                    <p class="amsva-login-intro">Welcome back! Please enter your details.</p>
 
                     <form method="post" action="<?= View::e($amsva_base_url) ?>customer/login" data-amsva-validate>
                         <?= Auth::csrfField() ?>
 
-                        <div class="mb-3">
+                        <div class="amsva-login-field">
                             <label class="form-amsva-label" for="amsvaLoginEmail">Email <span class="text-danger">*</span></label>
                             <input class="form-amsva-control" type="email" id="amsvaLoginEmail" name="email" maxlength="191" required
-                                   autocomplete="email" value="<?= View::e($amsva_old_email) ?>">
+                                   autocomplete="email" placeholder="Enter your email" value="<?= View::e($amsva_old_email) ?>">
                         </div>
 
-                        <div class="mb-3">
-                            <label class="form-amsva-label d-flex justify-content-between" for="amsvaLoginPassword">
-                                <span>Password <span class="text-danger">*</span></span>
-                                <a class="small" href="<?= View::e($amsva_base_url) ?>customer/forgot-password">Forgot Password?</a>
-                            </label>
+                        <div class="amsva-login-field">
+                            <div class="amsva-login-label-row">
+                                <label class="form-amsva-label" for="amsvaLoginPassword">Password <span class="text-danger">*</span></label>
+                                <a href="<?= View::e($amsva_base_url) ?>customer/forgot-password">Forgot Password?</a>
+                            </div>
                             <div class="amsva-password">
-                                <input class="form-amsva-control" type="password" id="amsvaLoginPassword" name="password" required autocomplete="current-password">
+                                <input class="form-amsva-control" type="password" id="amsvaLoginPassword" name="password" required autocomplete="current-password" placeholder="Enter your password">
                                 <button type="button" class="amsva-password-toggle" data-amsva-password-toggle aria-label="Show password"><i class="bi bi-eye"></i></button>
                             </div>
-                        </div>
-
-                        <div class="form-amsva-check mb-4">
-                            <input class="form-check-input" type="checkbox" id="amsvaRemember" name="remember" value="1">
-                            <label class="form-check-label" for="amsvaRemember">Remember me</label>
                         </div>
 
                         <button type="submit" class="btn btn-amsva-primary w-100 btn-amsva-lg">Sign In</button>
                     </form>
 
+                    <div class="amsva-auth-divider"><span>or continue with</span></div>
+                    <div class="amsva-social-login">
+                        <?php foreach (SocialAuth::PROVIDERS as $amsva_provider => $amsva_label): ?>
+                            <?php $amsva_enabled = SocialAuth::config($amsva_provider) !== null; ?>
+                            <form method="post" action="<?= View::e($amsva_base_url) ?>customer/social/<?= View::e($amsva_provider) ?>/start">
+                                <?= Auth::csrfField() ?>
+                                <button class="amsva-social-login-button" type="submit" <?= $amsva_enabled ? '' : 'disabled' ?> aria-label="Continue with <?= View::e($amsva_label) ?><?= $amsva_enabled ? '' : ' (not configured)' ?>">
+                                    <img class="amsva-provider-icon" src="<?= View::e(Helper::asset('img/social/' . $amsva_provider . '.svg')) ?>" alt="" width="20" height="20"><span>Continue with <?= View::e($amsva_label) ?></span>
+                                </button>
+                            </form>
+                        <?php endforeach; ?>
+                    </div>
+                    <p class="amsva-social-help">New here? Your first social sign-in creates an account. To connect a provider to an existing account, sign in first and connect it in My Account. Unavailable options are not configured yet.</p>
                     <p class="text-center text-muted mt-4 mb-0">
                         New here? <a href="<?= View::e($amsva_base_url) ?>customer/register">Create an account</a>
                     </p>
                 </div>
-
-                <div class="amsva-demo-creds">
-                    <strong>Demo customer</strong> nimal@example.com · customer123
-                </div>
-            </div>
         </div>
     </div>
 </section>

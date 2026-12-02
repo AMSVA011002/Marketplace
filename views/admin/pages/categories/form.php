@@ -136,9 +136,9 @@ $amsva_display_modes = [
                 <label class="amsva-dropzone d-block" data-amsva-dropzone>
                     <i class="bi bi-cloud-arrow-up"></i>
                     <span data-amsva-dropzone-label data-amsva-default="Drop an image here or click to browse">Drop an image here or click to browse</span>
-                    <input type="file" id="amsvaCategoryImage" name="image" accept="image/*">
+                    <input type="file" id="amsvaCategoryImage" name="image" accept="image/jpeg,image/png,image/gif,image/webp" data-amsva-image-limit="1">
                 </label>
-                <div class="amsva-hint">Used for the category tile on the storefront home page and the category menu. Recommended 800×800 px.</div>
+                <div class="amsva-hint">Used for the category tile on the storefront home page and the category menu. One JPEG, PNG, GIF or WEBP image, smaller than 2 MB. Recommended 800×800 px.</div>
             </div>
         </div>
     </div>

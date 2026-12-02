@@ -37,7 +37,7 @@ No Composer, Node, npm or any build tool is required.
 
 ## Installation
 
-1. Upload the repository to your PHP host, enable HTTPS, and make `storage/` writable by PHP (for example, `chmod -R 775 storage`). Protect the installer from other visitors until setup is complete.
+1. Upload the repository to your PHP host, enable HTTPS, and make `storage/` plus the three catalog upload directories under `assets/img/` writable by PHP. Protect the installer from other visitors until setup is complete.
 2. For MySQL / MariaDB, create a **new empty database** and database user in your host's control panel first. SQLite needs no database server.
 3. Open your site's root URL (it redirects to `/install.php` on a fresh installation), or open `/install.php` directly. Enter your store name, tagline, timezone, database type and connection details, email sender and delivery method, and a new administrator name, email and password. For SQLite, choose a filename; it is stored in `storage/database/`. MySQL uses host, port, database, username, password and an optional socket.
 4. Click **Install now**. The installer creates the schema and demo data, saves the settings and locks itself. Sign in at `/admin` with the administrator credentials you entered.
@@ -125,7 +125,7 @@ The installer collects the main deployment settings. Remaining advanced defaults
 | `app.name`, `app.tagline`, `app.timezone`, `app.debug` | Store identity, error verbosity (`false` in production), `app.allow_reinstall` |
 | `db.*` | `driver` (`sqlite`/`mysql`), credentials, `sqlite` file path |
 | `store.*` | base currency, default locale/channel, weight unit |
-| `catalog.*` | products per page, per-page options, default sort, search min length, guest checkout, review login/approval, max image size |
+| `catalog.*` | products per page, per-page options, default sort, search min length, guest checkout, review login/approval (catalog uploads enforce their own strict 2 MiB limit) |
 | `shipping.*` | flat-rate carrier (price, per-order/per-unit), free-shipping threshold (a cart rule may override) |
 | `payments.*` | methods offered at checkout: Cash On Delivery, Money Transfer, PayPal Standard, Stripe (sandbox/offline modes — no external SDKs) |
 | `mail.*` | `transport: log` (append to `storage/logs/mail.log`) or `mail` (PHP `mail()`), from-address |
@@ -141,11 +141,11 @@ Checklist:
 
 1. Upload the repository **including hidden `.htaccess` files** into the hosting document root. Do not upload an existing `storage/installed`, `storage/config/settings.php`, SQLite database, logs or sessions when installing a new site.
 2. Enable Apache `mod_rewrite` and `.htaccess` overrides (`AllowOverride` must permit rewrite and directory-index directives). Configure the host to disable directory listing and permit PHP 8.1+.
-3. Make `storage/` and all its subdirectories writable by the PHP user; for example, `chmod -R 775 storage` if ownership and group are correct. Do not make the directory world-writable.
+3. Make `storage/` and its subdirectories, plus `assets/img/products`, `assets/img/categories` and `assets/img/brands`, writable by the PHP user. Use appropriate ownership and group permissions; do not make them world-writable.
 4. Visit the site or `/install.php`, enter the settings and administrator credentials, then click **Install now**.
 5. Check that `/storage/config/settings.php` and `/storage/database/` cannot be accessed over HTTP. Verify `app.debug` remains `false` and optionally delete `install.php`.
 
-Set PHP upload limits through your hosting control panel or PHP configuration; this project's `.htaccess` avoids `php_value` and `Options` directives because some shared hosts reject them with HTTP 500.
+Configure PHP `upload_max_filesize` to at least `2M`, `post_max_size` above `40M`, and `max_file_uploads` to at least `20` to permit twenty images per product. The application rejects each image at or above 2 MiB and rejects totals over 20. PHP/web-server limits can reject or truncate a request before the application receives it; account for multipart overhead and set the web-server body limit accordingly. This project's `.htaccess` avoids `php_value` and `Options` directives because some shared hosts reject them with HTTP 500.
 
 ### nginx
 ```nginx
@@ -156,6 +156,10 @@ server {
     # never serve sources or private storage
     location ~ ^/(app|database|views|config\.php)(/|$) { return 403; }
     location ~ ^/storage/(config|database|logs|sessions|cache)(/|$) { return 403; }
+
+    # Serve catalog uploads strictly as static images, never as scripts.
+    location ~* ^/assets/img/(products|categories|brands)/.*\.(jpg|jpeg|png|gif|webp)$ { try_files $uri =404; }
+    location ~ ^/assets/img/(products|categories|brands)/ { return 403; }
 
     location / { try_files $uri $uri/ /index.php?$query_string; }
 
@@ -201,7 +205,7 @@ and every response was scanned for PHP warnings/notices/deprecations:
 * Remove or change the demo customer accounts and review demo data before using the store in production. The administrator password is chosen during setup.
 * Keep `app.debug` = `false` in production; errors are logged to the PHP error log and a generic page is shown.
 * `install.php` is locked by the `storage/installed` marker (and forbidden by `.htaccess`); delete it for extra safety.
-* Uploads are restricted to JPEG/PNG/GIF/WEBP (verified with `getimagesize()`), size-limited (`catalog.product_image_max_kb`), renamed and stored under `storage/uploads`.
+* New catalog uploads accept JPEG/PNG/GIF/WEBP only, verify image contents and must be strictly smaller than 2 MiB. They are stored under `assets/img` and must be served as static images only, with no script execution. Existing legacy images continue to resolve from `storage/uploads`.
 * Sessions are stored server-side in `storage/sessions` (strict mode, HttpOnly, SameSite=Lax).
 
 ## Finance workspace
@@ -223,3 +227,31 @@ Finance → Taxes creates categories and a rate mapped to a category and two-let
 ### Checks
 
 Run `php tests/finance.test.php` with PDO SQLite for isolated calculation, period, setup and reversal checks, and `node tests/icon-assets.test.js` for icon assets. `node tests/deployment.test.js <disposable-fresh-site-url>` checks installer security without installing. Verify finance access, transactions, tax calculations and host configuration on a disposable copy before deployment. The finance changes have been exercised against SQLite in a PHP-Wasm sandbox; MySQL/MariaDB and Apache still require verification on a real host.
+
+
+## Catalog images, SKUs and brands
+
+Fresh installations include the required catalog schema. For an existing store, back up the database and media, sign in as Administrator, open **Catalog → Brands** and choose **Upgrade catalog** before creating or editing products or brands. Setup adds brand tables and a unique SKU index; it refuses to proceed if existing SKUs collide case-insensitively. Resolve any duplicate legacy SKUs with an administrator after a backup; existing SKUs are never silently renamed. Database permissions must permit table and index creation. Product SKUs are generated on creation and remain immutable on edit; a database uniqueness constraint protects against collisions.
+
+Products accept up to 20 images **in total**, each strictly under 2 MiB; categories and brands accept one image each. Uploads are verified JPEG, PNG, GIF or WEBP, not SVG. New product files are stored in `assets/img/products/<SKU>/`, category files in `assets/img/categories/<slug>/`, and brand files in `assets/img/brands/<brand-name-slug>.<extension>`. Category and brand names are normalized to safe slugs for paths. Brand names that normalize to the same filename are rejected. Changing a category slug or brand name moves its newly uploaded image to the new location. Existing images in `storage/uploads` are preserved and remain usable; they are not automatically migrated. Legacy products whose existing SKU contains unsafe path characters cannot receive new images until their SKU is safely migrated by an administrator.
+
+Manage brands under Catalog → Brands; assign a brand on the product form. An assigned brand must be removed from all products before deletion. Uploaded images are runtime data, ignored by Git: include these three directories in backups and deployment transfers alongside the database and legacy `storage/uploads`. Ensure the PHP user can write the directories and the web server serves only the image formats there (never executes scripts or exposes temporary files). Disable directory listing. See the Apache rules and nginx example above.
+
+Tests: `php tests/catalog.test.php` uses an in-memory SQLite database. `node tests/catalog-http.test.js <URL> --disposable <admin-email> <password>` creates catalog records and uploads files, so use it **only on a disposable installed copy** with catalog setup completed. Sandbox validation used SQLite/PHP-Wasm; Apache, nginx and real MySQL/MariaDB remain unverified.
+
+### Customer social sign-in
+
+Google, Facebook and X buttons are disabled until configured. The first successful sign-in with an unconnected provider creates a separate customer account with no email or password; the customer can add their name and contact email in My Account. They can optionally set a password there within ten minutes of a social sign-in. To connect a provider to an existing marketplace account, sign in to that account first and connect it under My Account using the account password. Connected providers can then be used to sign in or disconnected from the same page. If the customer chooses a provider first rather than linking it, a separate account is created; accounts are not automatically merged. Provider emails are not used for linking, and a provider identity can belong to only one customer. Instagram remains a social link, not a sign-in provider.
+
+On the PHP host enable the cURL extension and set the following environment variables **in the web server/PHP environment**, not in public files or source control:
+
+- `AMSVA_SOCIAL_BASE_URL`: canonical HTTPS storefront URL, including any installation subdirectory, e.g. `https://shop.example.com/store`. No trailing route, query or fragment. Configure HTTPS throughout; when this is set to HTTPS, the session cookie is Secure (HTTP access will not retain sessions).
+- `AMSVA_SOCIAL_GOOGLE_CLIENT_ID` and `AMSVA_SOCIAL_GOOGLE_CLIENT_SECRET`
+- `AMSVA_SOCIAL_FACEBOOK_CLIENT_ID` and `AMSVA_SOCIAL_FACEBOOK_CLIENT_SECRET`
+- `AMSVA_SOCIAL_X_CLIENT_ID` and `AMSVA_SOCIAL_X_CLIENT_SECRET`
+
+Set up a web/confidential OAuth application with each provider and register the exact callback URLs formed by appending `/customer/social/google/callback`, `/customer/social/facebook/callback`, and `/customer/social/x/callback` respectively to the canonical base URL. Configure Google OAuth consent, Meta Facebook Login (Graph API v25.0, `public_profile`) and X OAuth 2.0 (`users.read` and `tweet.read`); provider app review, access level, terms, limits or charges may apply. X needs a confidential client secret. Only configure providers you intend to use. Provider endpoints require outbound HTTPS and valid system CA certificates. The database user must be permitted to create the `customer_social_identities` table and its indexes on first use; no existing customer data is changed. The table holds hashed provider subject IDs, not provider access tokens. Authorization uses a short-lived, single-use session state and PKCE for Google and X. Facebook uses its server-side code flow, app-secret proof and token inspection. Review provider policies and verify each provider end to end on the real HTTPS deployment before enabling for customers. Add appropriate rate limiting for login/link attempts at the web server or edge.
+
+### Brand image credits
+
+Payment card and Google Pay images are from [Datatrans payment-logos](https://github.com/datatrans/payment-logos), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); they are unmodified. The X glyph is from [Simple Icons](https://simpleicons.org/) ([CC0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md)). Google, Facebook, Instagram and YouTube color marks are from [theSVG](https://github.com/glincker/thesvg) (CC0; trademarks remain subject to brand guidelines). Koko, Payzy and Mintpay imagery comes from the respective providers: [Koko](https://paykoko.com/img/logo1.7ff549c0.png), [Payzy](https://app.payzy.lk/logoWordDark.png) and [Mintpay](https://mintpay.lk/terms); verify trademark/asset permissions with each provider before production. Brand marks do not establish that a payment method is enabled; checkout is authoritative. The social profile URLs in the footer remain placeholders and should be replaced with the business's actual profiles.

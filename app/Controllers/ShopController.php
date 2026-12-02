@@ -245,6 +245,7 @@ class ShopController extends BaseController
             'amsva_meta_description'  => (string) ($amsva_product['meta_description'] ?: $amsva_product['short_description']),
             'amsva_product'           => $amsva_product,
             'amsva_product_id'        => $amsva_product_id,
+            'amsva_brand'             => CatalogAdmin::ready() ? Db::first('SELECT b.* FROM `brands` b JOIN `product_brands` pb ON pb.`brand_id` = b.`id` WHERE pb.`product_id` = ? LIMIT 1', [$amsva_product_id]) : null,
             'amsva_images'            => $amsva_images,
             'amsva_categories'        => $amsva_categories,
             'amsva_qty'               => $amsva_qty,
@@ -868,10 +869,20 @@ class ShopController extends BaseController
 
         $amsva_customer = Auth::customer();
         $amsva_orders = Orders::forCustomer(Auth::customerId());
+        $amsva_social_connected = [];
+        if (array_filter(array_keys(SocialAuth::PROVIDERS), static fn ($provider) => SocialAuth::config($provider) !== null)) {
+            try {
+                SocialAuth::ensureSchema();
+                $amsva_social_connected = array_column(Db::select('SELECT `provider` FROM `customer_social_identities` WHERE `customer_id` = ?', [Auth::customerId()]), 'provider');
+            } catch (Throwable $e) {
+                Flash::error('Social sign-in settings are temporarily unavailable.');
+            }
+        }
 
         View::render('shop/pages/account/dashboard', array_merge($this->shopShared(), [
             'amsva_page_title'  => 'My Account',
             'amsva_customer'    => $amsva_customer,
+            'amsva_social_connected' => $amsva_social_connected,
             'amsva_orders'      => array_slice($amsva_orders, 0, 5),
             'amsva_orders_total'=> count($amsva_orders),
             'amsva_addresses'   => Db::select('SELECT * FROM `customer_addresses` WHERE `customer_id` = ? ORDER BY `id` DESC', [Auth::customerId()]),
@@ -925,15 +936,20 @@ class ShopController extends BaseController
         $amsva_password = (string) (Request::post('new_password') ?? '');
 
         if ($amsva_password !== '') {
-            if (! password_verify((string) Request::post('current_password'), (string) $amsva_customer['password'])) {
-                $this->flashRedirect('error', 'Your current password is incorrect.', '/customer/account/profile');
+            $amsva_has_password = ! empty($amsva_customer['password']);
+            $amsva_recent = Session::get('amsva_recent_social_auth');
+            $amsva_recent_social = is_array($amsva_recent)
+                && (int) ($amsva_recent['customer_id'] ?? 0) === $amsva_customer_id
+                && time() - (int) ($amsva_recent['time'] ?? 0) <= 600;
+            if (($amsva_has_password && ! password_verify((string) Request::post('current_password'), (string) $amsva_customer['password']))
+                || (! $amsva_has_password && ! $amsva_recent_social)) {
+                $this->flashRedirect('error', $amsva_has_password ? 'Your current password is incorrect.' : 'Sign out and sign in with your social account again before setting a password.', '/customer/account/profile');
             }
-
-            if (strlen($amsva_password) < 6) {
-                $this->flashRedirect('error', 'New password must be at least 6 characters.', '/customer/account/profile');
+            if (strlen($amsva_password) < 6 || strlen($amsva_password) > 72 || $amsva_password !== Request::post('new_password_confirmation')) {
+                $this->flashRedirect('error', 'Passwords must match and contain between 6 and 72 characters.', '/customer/account/profile');
             }
-
             $amsva_update['password'] = Helper::hash($amsva_password);
+            Session::forget('amsva_recent_social_auth');
         }
 
         if (Request::boolean('subscribed_to_news_letter')) {

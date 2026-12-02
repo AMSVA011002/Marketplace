@@ -135,7 +135,7 @@
         var amsva_input = zone.querySelector('input[type="file"]');
         var amsva_label = zone.querySelector('[data-amsva-dropzone-label]');
 
-        zone.addEventListener('click', function () { if (amsva_input) { amsva_input.click(); } });
+        zone.addEventListener('click', function (amsva_event) { if (amsva_input && amsva_event.target !== amsva_input && zone.tagName !== 'LABEL') { amsva_input.click(); } });
 
         if (amsva_input) {
             amsva_input.addEventListener('change', function () {
@@ -147,6 +147,21 @@
                 }
             });
         }
+    });
+
+    /* Advisory file checks; the server enforces the same limits. */
+    document.querySelectorAll('input[type="file"][data-amsva-image-limit]').forEach(function (amsva_input) {
+        amsva_input.addEventListener('change', function () {
+            var amsva_limit = Number(amsva_input.getAttribute('data-amsva-image-limit'));
+            var amsva_invalid = amsva_input.files.length > amsva_limit || Array.from(amsva_input.files).some(function (amsva_file) { return amsva_file.size >= 2097152; });
+            if (amsva_invalid) {
+                amsva_input.value = '';
+                var amsva_zone = amsva_input.closest('[data-amsva-dropzone]');
+                var amsva_label = amsva_zone && amsva_zone.querySelector('[data-amsva-dropzone-label]');
+                if (amsva_label) { amsva_label.textContent = amsva_label.getAttribute('data-amsva-default') || 'Choose an image'; }
+                amsva_toast('Too many images or an image is 2 MB or larger.', 'error');
+            }
+        });
     });
 
     /* ------------------------------------------------------- tabs (admin) */

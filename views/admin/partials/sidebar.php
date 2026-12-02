@@ -38,6 +38,7 @@ $amsva_menu = [
     ['type' => 'group', 'label' => 'Catalog', 'icon' => 'bi-box-seam', 'id' => 'amsvaNavCatalog', 'paths' => ['admin/catalog'], 'items' => [
         ['label' => 'Products', 'path' => 'admin/catalog/products'],
         ['label' => 'Categories', 'path' => 'admin/catalog/categories'],
+        ['label' => 'Brands', 'path' => 'admin/catalog/brands'],
         ['label' => 'Attributes', 'path' => 'admin/catalog/attributes'],
         ['label' => 'Attribute Families', 'path' => 'admin/catalog/families'],
     ]],

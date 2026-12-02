@@ -24,6 +24,7 @@ final class Auth
 
         Session::regenerate();
         Session::put('amsva_customer_id', (int) $amsva_customer['id']);
+        Session::forget('amsva_recent_social_auth');
 
         return true;
     }
@@ -61,11 +62,13 @@ final class Auth
     {
         Session::regenerate();
         Session::put('amsva_customer_id', $amsva_id);
+        Session::forget('amsva_recent_social_auth');
     }
 
     public static function customerLogout(): void
     {
         Session::forget('amsva_customer_id');
+        Session::forget('amsva_recent_social_auth');
         Session::regenerate();
     }
 
