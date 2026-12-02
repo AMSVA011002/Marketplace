@@ -56,6 +56,6 @@ $amsva_current_path     = Request::path();
 <?= View::make('shop/partials/flash', ['amsva_flash' => $amsva_flash ?? []]) ?>
 
 <script src="<?= View::e(Helper::asset('vendor/bootstrap/js/bootstrap.bundle.min.js')) ?>"></script>
-<script src="<?= View::e(Helper::asset('js/shop.js')) ?>"></script>
+<script src="<?= View::e(Helper::asset('js/shop.js') . '?v=' . (string) @filemtime(Config::rootPath() . '/assets/js/shop.js')) ?>"></script>
 </body>
 </html>

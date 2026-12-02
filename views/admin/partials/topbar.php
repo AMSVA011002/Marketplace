@@ -22,10 +22,10 @@ $amsva_pending     = (int) Db::value("SELECT COUNT(*) FROM `orders` WHERE `statu
     <div class="amsva-topbar-title"><?= View::e($amsva_page_title) ?></div>
 
     <?php if (! Auth::financeStaff()): ?>
-    <form class="amsva-topbar-search" method="get" action="<?= View::e($amsva_base_url) ?>admin/catalog/products" role="search">
+    <form class="amsva-topbar-search" data-amsva-top-search method="get" action="<?= View::e($amsva_base_url) ?>admin/catalog/products" role="search">
         <i class="bi bi-search"></i>
         <label class="visually-hidden" for="amsvaAdminSearch">Search products</label>
-        <input type="search" id="amsvaAdminSearch" name="search" placeholder="Search products by name or SKU…" autocomplete="off">
+        <input type="search" id="amsvaAdminSearch" name="search" maxlength="191" value="<?= View::e(Request::path() === '/admin/catalog/products' ? Request::string('search') : '') ?>" placeholder="Search products by name or SKU…" autocomplete="off">
     </form>
     <?php endif; ?>
 

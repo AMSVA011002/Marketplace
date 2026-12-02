@@ -22,12 +22,12 @@ $amsva_types    = ['simple' => 'Simple', 'configurable' => 'Configurable', 'virt
         . '<a class="amsva-btn amsva-btn-primary amsva-btn-sm" href="' . View::e($amsva_base . '/create') . '"><i class="bi bi-plus-lg"></i> Create Product</a>',
 ]) ?>
 
-<div class="amsva-card">
-    <form class="amsva-datagrid-toolbar" method="get" action="<?= View::e($amsva_base) ?>">
+<div class="amsva-card" data-amsva-live-grid>
+    <form class="amsva-datagrid-toolbar" data-amsva-live-form method="get" action="<?= View::e($amsva_base) ?>">
         <label class="amsva-check"><input type="checkbox" data-amsva-select-all aria-label="Select all"> Select all</label>
         <div class="amsva-spacer"></div>
         <label class="visually-hidden" for="amsvaProductSearch">Search</label>
-        <input class="amsva-input" type="search" id="amsvaProductSearch" name="search" value="<?= View::e($amsva_search) ?>" placeholder="Search by name or SKU…">
+        <input class="amsva-input" type="search" maxlength="191" id="amsvaProductSearch" name="search" value="<?= View::e($amsva_search) ?>" placeholder="Search by name or SKU…">
         <label class="visually-hidden" for="amsvaProductType">Type</label>
         <select class="amsva-select" id="amsvaProductType" name="type">
             <option value="">All types</option>
@@ -43,10 +43,12 @@ $amsva_types    = ['simple' => 'Simple', 'configurable' => 'Configurable', 'virt
         </select>
         <button type="submit" class="amsva-btn amsva-btn-outline amsva-btn-sm"><i class="bi bi-funnel"></i> Filter</button>
         <?php if ($amsva_search !== '' || $amsva_type !== '' || $amsva_status !== ''): ?>
-            <a class="amsva-btn amsva-btn-outline amsva-btn-sm" href="<?= View::e($amsva_base) ?>"><i class="bi bi-x-lg"></i> Clear</a>
+            <a class="amsva-btn amsva-btn-outline amsva-btn-sm" data-amsva-live-clear href="<?= View::e($amsva_base) ?>"><i class="bi bi-x-lg"></i> Clear</a>
         <?php endif; ?>
     </form>
 
+    <div data-amsva-live-status role="status" aria-live="polite"></div>
+    <div data-amsva-live-results>
     <div class="amsva-datagrid-wrap">
         <table class="amsva-datagrid">
             <thead>
@@ -116,5 +118,6 @@ $amsva_types    = ['simple' => 'Simple', 'configurable' => 'Configurable', 'virt
     <div class="d-flex align-items-center gap-3 flex-wrap px-3 py-3" style="border-top:1px solid var(--amsva-border)">
         <button type="button" class="amsva-btn amsva-btn-outline amsva-btn-sm" data-amsva-bulk><i class="bi bi-check2-square"></i> Bulk Actions</button>
         <?= View::make('admin/partials/pagination', ['amsva_pagination' => $amsva_pagination ?? null]) ?>
+    </div>
     </div>
 </div>

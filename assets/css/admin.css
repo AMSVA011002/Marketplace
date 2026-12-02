@@ -462,3 +462,6 @@ body.admin-body a:hover { color: #0037C4; }
 .amsva-finance-breakdown { display: grid; grid-template-columns: 1fr auto; gap: 10px 20px; margin: 0 0 16px; }
 .amsva-finance-breakdown dt { color: var(--amsva-muted); font-weight: 400; }
 .amsva-finance-breakdown dd { text-align: right; margin: 0; font-weight: 500; }
+
+[data-amsva-live-status]:not(:empty) { padding: 8px 16px; color: #4b5563; font-size: 13px; }
+[data-amsva-live-results][aria-busy="true"], [data-amsva-top-results][aria-busy="true"] { opacity: .65; }

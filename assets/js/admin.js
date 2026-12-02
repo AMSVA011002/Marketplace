@@ -72,11 +72,139 @@
     }
 
     /* ---------------------------------------------------------- datagrid */
-    var amsva_select_all = document.querySelector('[data-amsva-select-all]');
+    document.addEventListener('change', function (event) {
+        var checkbox = event.target.closest('[data-amsva-select-all]');
+        if (!checkbox) { return; }
+        var grid = checkbox.closest('[data-amsva-live-grid]') || document;
+        grid.querySelectorAll('[data-amsva-row-check], [data-amsva-select-all]').forEach(function (item) { item.checked = checkbox.checked; });
+    });
 
-    if (amsva_select_all) {
-        amsva_select_all.addEventListener('change', function () {
-            document.querySelectorAll('[data-amsva-row-check]').forEach(function (checkbox) { checkbox.checked = amsva_select_all.checked; });
+    /* Server-filtered grids, including records on pages other than the first. */
+    var amsva_live_grid = document.querySelector('[data-amsva-live-grid]');
+    var amsva_live_form = amsva_live_grid && amsva_live_grid.querySelector('[data-amsva-live-form]');
+    var amsva_grid_input = amsva_live_form && amsva_live_form.querySelector('input[type="search"]');
+    var amsva_top_form = document.querySelector('[data-amsva-top-search]');
+    var amsva_top_input = amsva_top_form && amsva_top_form.querySelector('input[type="search"]');
+    var amsva_product_grid = amsva_live_form && amsva_top_form && new URL(amsva_live_form.action).pathname === new URL(amsva_top_form.action).pathname;
+
+    function amsva_searchLength(value) { return Array.from(value.trim()).length; }
+    function amsva_gridUrl(form, value) {
+        var url = new URL(form.action, window.location.href);
+        url.search = '';
+        new FormData(form).forEach(function (fieldValue, key) {
+            if (key !== 'search' && key !== 'page' && typeof fieldValue === 'string' && fieldValue !== '') { url.searchParams.append(key, fieldValue); }
+        });
+        if (amsva_searchLength(value) >= 3) { url.searchParams.set('search', value.trim()); }
+        return url;
+    }
+    function amsva_parseGrid(html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var grid = doc.querySelector('[data-amsva-live-grid]');
+        if (!grid || !grid.querySelector('[data-amsva-live-results]')) { throw new Error('Grid unavailable'); }
+        return { document: doc, grid: grid };
+    }
+    if (amsva_grid_input) {
+        var amsva_grid_timer, amsva_grid_request, amsva_grid_version = 0;
+        var amsva_grid_rendered = amsva_searchLength(amsva_grid_input.value) > 0 && amsva_searchLength(amsva_grid_input.value) < 3 ? '' : amsva_gridUrl(amsva_live_form, amsva_grid_input.value).href;
+        var amsva_grid_status = amsva_live_grid.querySelector('[data-amsva-live-status]');
+        var amsva_grid_results = amsva_live_grid.querySelector('[data-amsva-live-results]');
+        function amsva_refreshGrid() {
+            clearTimeout(amsva_grid_timer);
+            var version = ++amsva_grid_version;
+            if (amsva_grid_request) { amsva_grid_request.abort(); amsva_grid_request = null; }
+            var url = amsva_gridUrl(amsva_live_form, amsva_grid_input.value);
+            if (amsva_product_grid && amsva_top_input && document.activeElement !== amsva_top_input) { amsva_top_input.value = amsva_grid_input.value; }
+            if (url.href === amsva_grid_rendered) { amsva_grid_results.removeAttribute('aria-busy'); amsva_grid_status.textContent = ''; return; }
+            amsva_grid_timer = setTimeout(function () {
+                amsva_grid_request = new AbortController();
+                amsva_grid_results.setAttribute('aria-busy', 'true');
+                amsva_grid_status.textContent = 'Updating results…';
+                fetch(url.href, { credentials: 'same-origin', signal: amsva_grid_request.signal, headers: { 'Accept': 'text/html' } })
+                    .then(function (response) { if (!response.ok || response.redirected) { throw new Error('Grid unavailable'); } return response.text(); })
+                    .then(function (html) {
+                        if (version !== amsva_grid_version) { return; }
+                        var parsed = amsva_parseGrid(html);
+                        var replacement = parsed.grid.querySelector('[data-amsva-live-results]');
+                        amsva_grid_results.replaceChildren.apply(amsva_grid_results, Array.from(replacement.childNodes));
+                        var oldClear = amsva_live_form.querySelector('[data-amsva-live-clear]');
+                        var newClear = parsed.grid.querySelector('[data-amsva-live-clear]');
+                        if (oldClear) { oldClear.remove(); }
+                        if (newClear) { amsva_live_form.appendChild(newClear); }
+                        amsva_live_grid.querySelectorAll('[data-amsva-select-all]').forEach(function (item) { item.checked = false; });
+                        var newSub = parsed.document.querySelector('.amsva-page-head .amsva-page-sub');
+                        var oldSub = document.querySelector('.amsva-page-head .amsva-page-sub');
+                        if (oldSub && newSub) { oldSub.textContent = newSub.textContent; }
+                        amsva_grid_rendered = url.href;
+                        window.history.replaceState(window.history.state, '', url.href);
+                        amsva_grid_results.removeAttribute('aria-busy');
+                        amsva_grid_status.textContent = newSub ? newSub.textContent : 'Results updated.';
+                    })
+                    .catch(function (error) {
+                        if (error.name !== 'AbortError' && version === amsva_grid_version) {
+                            amsva_grid_results.removeAttribute('aria-busy');
+                            amsva_grid_status.textContent = 'Could not update results. Use Filter to retry.';
+                        }
+                    });
+            }, 300);
+        }
+        amsva_grid_input.addEventListener('input', amsva_refreshGrid);
+        amsva_live_form.querySelectorAll('select').forEach(function (select) { select.addEventListener('change', amsva_refreshGrid); });
+    }
+
+    /* The global admin product search displays a table in the page, not a dropdown. */
+    if (amsva_top_input) {
+        var amsva_top_timer, amsva_top_request, amsva_top_version = 0, amsva_top_panel;
+        amsva_top_input.addEventListener('input', function () {
+            if (amsva_product_grid && amsva_grid_input) {
+                amsva_grid_input.value = amsva_top_input.value;
+                amsva_grid_input.dispatchEvent(new Event('input', { bubbles: true }));
+                return;
+            }
+            clearTimeout(amsva_top_timer);
+            var version = ++amsva_top_version;
+            if (amsva_top_request) { amsva_top_request.abort(); amsva_top_request = null; }
+            var value = amsva_top_input.value.trim();
+            if (amsva_searchLength(value) < 3) { if (amsva_top_panel) { amsva_top_panel.remove(); amsva_top_panel = null; } return; }
+            if (!amsva_top_panel) {
+                amsva_top_panel = document.createElement('section');
+                amsva_top_panel.className = 'amsva-card mb-4';
+                amsva_top_panel.setAttribute('data-amsva-live-grid', '');
+                amsva_top_panel.setAttribute('aria-label', 'Product search results');
+                var heading = document.createElement('h2');
+                heading.className = 'h5 px-3 pt-3';
+                heading.textContent = 'Product search results';
+                var status = document.createElement('div');
+                status.className = 'px-3 pb-2';
+                status.setAttribute('role', 'status');
+                status.setAttribute('aria-live', 'polite');
+                var results = document.createElement('div');
+                results.setAttribute('data-amsva-top-results', '');
+                amsva_top_panel.append(heading, status, results);
+                document.querySelector('.amsva-content').prepend(amsva_top_panel);
+            }
+            var status = amsva_top_panel.querySelector('[role="status"]');
+            var results = amsva_top_panel.querySelector('[data-amsva-top-results]');
+            amsva_top_timer = setTimeout(function () {
+                amsva_top_request = new AbortController();
+                results.setAttribute('aria-busy', 'true');
+                status.textContent = 'Searching products…';
+                var url = new URL(amsva_top_form.action, window.location.href);
+                url.searchParams.set('search', value);
+                fetch(url.href, { credentials: 'same-origin', signal: amsva_top_request.signal, headers: { 'Accept': 'text/html' } })
+                    .then(function (response) { if (!response.ok || response.redirected) { throw new Error('Grid unavailable'); } return response.text(); })
+                    .then(function (html) {
+                        if (version !== amsva_top_version || !amsva_top_panel) { return; }
+                        var parsed = amsva_parseGrid(html);
+                        var replacement = parsed.grid.querySelector('[data-amsva-live-results]');
+                        results.replaceChildren.apply(results, Array.from(replacement.childNodes));
+                        var sub = parsed.document.querySelector('.amsva-page-head .amsva-page-sub');
+                        status.textContent = sub ? sub.textContent : 'Results updated.';
+                        results.removeAttribute('aria-busy');
+                    })
+                    .catch(function (error) {
+                        if (error.name !== 'AbortError' && version === amsva_top_version && amsva_top_panel) { results.removeAttribute('aria-busy'); status.textContent = 'Could not update results. Press Enter to search.'; }
+                    });
+            }, 300);
         });
     }
 
@@ -470,11 +598,12 @@
     });
 
     /* ------------------------------------------------------- bulk actions */
-    document.querySelectorAll('[data-amsva-bulk]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            var amsva_checked = Array.prototype.slice.call(document.querySelectorAll('[data-amsva-row-check]:checked')).map(function (box) { return box.value; });
-            if (amsva_checked.length === 0) { amsva_toast('Select at least one record first.', 'warning'); return; }
-            amsva_toast(amsva_checked.length + ' record(s) selected. Bulk actions are available from the row menus.', 'info');
-        });
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-amsva-bulk]');
+        if (!button) { return; }
+        var grid = button.closest('[data-amsva-live-grid]') || document;
+        var checked = grid.querySelectorAll('[data-amsva-row-check]:checked');
+        if (checked.length === 0) { amsva_toast('Select at least one record first.', 'warning'); return; }
+        amsva_toast(checked.length + ' record(s) selected. Bulk actions are available from the row menus.', 'info');
     });
 })();

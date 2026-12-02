@@ -78,11 +78,13 @@ $amsva_search_query = Request::string('query');
                     <?php endforeach; ?>
                 </nav>
 
-                <form class="amsva-search d-none d-lg-block" action="<?= View::e($amsva_base_url) ?>search" method="get" role="search">
+                <form class="amsva-search d-none d-lg-block" data-amsva-search-suggest action="<?= View::e($amsva_base_url) ?>search" method="get" role="search">
                     <i class="bi bi-search"></i>
                     <label class="visually-hidden" for="amsva-search-input">Search products</label>
-                    <input type="search" id="amsva-search-input" name="query" value="<?= View::e($amsva_search_query) ?>"
-                           placeholder="Search products…" autocomplete="off">
+                    <input type="search" maxlength="100" id="amsva-search-input" name="query" value="<?= View::e($amsva_search_query) ?>"
+                           placeholder="Search products…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="amsva-search-results-desktop">
+                    <ul class="amsva-search-results" id="amsva-search-results-desktop" role="listbox" aria-label="Product suggestions" hidden></ul>
+                    <span class="visually-hidden" data-amsva-search-status role="status" aria-live="polite"></span>
                 </form>
 
                 <div class="amsva-header-actions">
@@ -132,9 +134,11 @@ $amsva_search_query = Request::string('query');
 
     <div class="amsva-mobile-bar d-lg-none">
         <div class="amsva-container">
-            <form class="amsva-search w-100 mt-3 mb-3" action="<?= View::e($amsva_base_url) ?>search" method="get" role="search">
+            <form class="amsva-search w-100 mt-3 mb-3" data-amsva-search-suggest action="<?= View::e($amsva_base_url) ?>search" method="get" role="search">
                 <i class="bi bi-search"></i>
-                <input type="search" name="query" value="<?= View::e($amsva_search_query) ?>" placeholder="Search products…" aria-label="Search products">
+                <input type="search" maxlength="100" name="query" value="<?= View::e($amsva_search_query) ?>" placeholder="Search products…" aria-label="Search products" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="amsva-search-results-mobile">
+                <ul class="amsva-search-results" id="amsva-search-results-mobile" role="listbox" aria-label="Product suggestions" hidden></ul>
+                <span class="visually-hidden" data-amsva-search-status role="status" aria-live="polite"></span>
             </form>
         </div>
     </div>

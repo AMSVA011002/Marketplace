@@ -41,6 +41,105 @@
         });
     }
 
+    /* Search suggestions: one independent combobox per desktop/mobile form. */
+    document.querySelectorAll('[data-amsva-search-suggest]').forEach(function (form) {
+        var input = form.querySelector('input[type="search"]');
+        var list = form.querySelector('[role="listbox"]');
+        var status = form.querySelector('[data-amsva-search-status]');
+        if (!input || !list || !status) { return; }
+        var timer, controller, sequence = 0, active = -1;
+
+        function close() {
+            clearTimeout(timer);
+            sequence++;
+            if (controller) { controller.abort(); controller = null; }
+            list.hidden = true;
+            list.replaceChildren();
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+            status.textContent = '';
+            active = -1;
+        }
+        function setActive(index) {
+            var options = list.querySelectorAll('[role="option"]');
+            if (!options.length) { return; }
+            active = (index + options.length) % options.length;
+            options.forEach(function (option, i) { option.setAttribute('aria-selected', i === active ? 'true' : 'false'); });
+            input.setAttribute('aria-activedescendant', options[active].id);
+            options[active].scrollIntoView({ block: 'nearest' });
+        }
+        function show(items) {
+            list.replaceChildren();
+            active = -1;
+            input.removeAttribute('aria-activedescendant');
+            items.forEach(function (item, index) {
+                if (!item || typeof item.name !== 'string' || typeof item.url !== 'string') { return; }
+                var target;
+                try { target = new URL(item.url, window.location.href); } catch (error) { return; }
+                if (target.origin !== window.location.origin) { return; }
+                var option = document.createElement('li');
+                option.id = list.id + '-option-' + index;
+                option.setAttribute('role', 'option');
+                option.setAttribute('aria-selected', 'false');
+                var link = document.createElement('a');
+                link.href = target.href;
+                link.tabIndex = -1;
+                var details = document.createElement('span');
+                var name = document.createElement('strong');
+                name.textContent = item.name;
+                var sku = document.createElement('small');
+                sku.textContent = item.sku ? 'SKU: ' + item.sku : '';
+                details.append(name, sku);
+                var price = document.createElement('span');
+                price.className = 'amsva-suggestion-price';
+                price.textContent = item.price || '';
+                link.append(details, price);
+                option.appendChild(link);
+                list.appendChild(option);
+            });
+            var count = list.querySelectorAll('[role="option"]').length;
+            if (!count) {
+                var message = document.createElement('li');
+                message.className = 'amsva-search-message';
+                message.setAttribute('role', 'presentation');
+                message.textContent = 'No products found. Try a different search.';
+                list.appendChild(message);
+            }
+            list.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
+            status.textContent = count ? count + ' product suggestions available. Use arrow keys to navigate.' : 'No products found.';
+        }
+        function search() {
+            close();
+            var query = input.value.trim();
+            if (Array.from(query).length < 3 || Array.from(query).length > 100) { return; }
+            var current = sequence;
+            timer = setTimeout(function () {
+                controller = new AbortController();
+                fetch(amsva_url('/search/suggestions') + '?query=' + encodeURIComponent(query), { credentials: 'same-origin', signal: controller.signal, headers: { 'Accept': 'application/json' } })
+                    .then(function (response) { if (!response.ok) { throw new Error('Search failed'); } return response.json(); })
+                    .then(function (data) { if (current === sequence && document.activeElement === input) { show(Array.isArray(data.results) ? data.results : []); } })
+                    .catch(function (error) { if (error.name !== 'AbortError' && current === sequence) { status.textContent = 'Suggestions unavailable. Press Enter to search.'; } });
+            }, 250);
+        }
+        input.addEventListener('input', search);
+        input.addEventListener('focus', function () { if (Array.from(input.value.trim()).length >= 3) { search(); } });
+        input.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') { close(); return; }
+            if (list.hidden) { return; }
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                setActive(event.key === 'ArrowDown' ? active + 1 : (active < 0 ? -1 : active - 1));
+            } else if (event.key === 'Enter' && active >= 0) {
+                var option = list.querySelectorAll('[role="option"]')[active];
+                var link = option && option.querySelector('a');
+                if (link) { event.preventDefault(); window.location.assign(link.href); }
+            }
+        });
+        form.addEventListener('focusout', function () { setTimeout(function () { if (!form.contains(document.activeElement)) { close(); } }, 0); });
+        document.addEventListener('pointerdown', function (event) { if (!form.contains(event.target)) { close(); } });
+    });
+
     /* -------------------------------------------------------------- toasts */
     function amsva_toast(message, type) {
         var amsva_kind = type || 'success';

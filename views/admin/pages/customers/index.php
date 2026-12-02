@@ -20,12 +20,12 @@ $amsva_base     = $amsva_base_url . 'admin/customers/customers';
     'amsva_page_actions' => '<a class="amsva-btn amsva-btn-outline amsva-btn-sm" href="' . View::e($amsva_base_url . 'admin/export/customers') . '"><i class="bi bi-download"></i> Export CSV</a>',
 ]) ?>
 
-<div class="amsva-card">
-    <form class="amsva-datagrid-toolbar" method="get" action="<?= View::e($amsva_base) ?>">
+<div class="amsva-card" data-amsva-live-grid>
+    <form class="amsva-datagrid-toolbar" data-amsva-live-form method="get" action="<?= View::e($amsva_base) ?>">
         <label class="amsva-check"><input type="checkbox" data-amsva-select-all aria-label="Select all"> Select all</label>
         <div class="amsva-spacer"></div>
         <label class="visually-hidden" for="amsvaCustomerSearch">Search</label>
-        <input class="amsva-input" type="search" id="amsvaCustomerSearch" name="search" value="<?= View::e($amsva_search) ?>" placeholder="Search by name or e-mail…">
+        <input class="amsva-input" type="search" maxlength="191" id="amsvaCustomerSearch" name="search" value="<?= View::e($amsva_search) ?>" placeholder="Search by name or e-mail…">
         <label class="visually-hidden" for="amsvaCustomerGroup">Group</label>
         <select class="amsva-select" id="amsvaCustomerGroup" name="group">
             <option value="0">All groups</option>
@@ -34,9 +34,11 @@ $amsva_base     = $amsva_base_url . 'admin/customers/customers';
             <?php endforeach; ?>
         </select>
         <button type="submit" class="amsva-btn amsva-btn-outline amsva-btn-sm"><i class="bi bi-funnel"></i> Filter</button>
-        <?php if ($amsva_search !== '' || (int) $amsva_group > 0): ?><a class="amsva-btn amsva-btn-outline amsva-btn-sm" href="<?= View::e($amsva_base) ?>"><i class="bi bi-x-lg"></i> Clear</a><?php endif; ?>
+        <?php if ($amsva_search !== '' || (int) $amsva_group > 0): ?><a class="amsva-btn amsva-btn-outline amsva-btn-sm" data-amsva-live-clear href="<?= View::e($amsva_base) ?>"><i class="bi bi-x-lg"></i> Clear</a><?php endif; ?>
     </form>
 
+    <div data-amsva-live-status role="status" aria-live="polite"></div>
+    <div data-amsva-live-results>
     <div class="amsva-datagrid-wrap">
         <table class="amsva-datagrid">
             <thead>
@@ -88,5 +90,6 @@ $amsva_base     = $amsva_base_url . 'admin/customers/customers';
 
     <div class="px-3 py-3" style="border-top:1px solid var(--amsva-border)">
         <?= View::make('admin/partials/pagination', ['amsva_pagination' => $amsva_pagination ?? null]) ?>
+    </div>
     </div>
 </div>

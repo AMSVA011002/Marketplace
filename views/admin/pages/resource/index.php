@@ -58,17 +58,19 @@ $amsva_cell = static function (string $amsva_column, mixed $amsva_value, array $
     'amsva_page_actions' => ($amsva_can_edit ? '<a class="amsva-btn amsva-btn-primary amsva-btn-sm" href="' . View::e($amsva_resource_url . '/create') . '"><i class="bi bi-plus-lg"></i> Create</a>' : ''),
 ]) ?>
 
-<div class="amsva-card">
+<div class="amsva-card" data-amsva-live-grid>
     <?php if ($amsva_searchable): ?>
-    <form class="amsva-datagrid-toolbar" method="get" action="<?= View::e($amsva_resource_url) ?>">
+    <form class="amsva-datagrid-toolbar" data-amsva-live-form method="get" action="<?= View::e($amsva_resource_url) ?>">
         <div class="amsva-spacer"></div>
         <label class="visually-hidden" for="amsvaResourceSearch">Search</label>
-        <input class="amsva-input" type="search" id="amsvaResourceSearch" name="search" value="<?= View::e((string) ($amsva_search ?? '')) ?>" placeholder="Search…">
+        <input class="amsva-input" type="search" maxlength="191" id="amsvaResourceSearch" name="search" value="<?= View::e((string) ($amsva_search ?? '')) ?>" placeholder="Search…">
         <button type="submit" class="amsva-btn amsva-btn-outline amsva-btn-sm"><i class="bi bi-funnel"></i> Filter</button>
-        <?php if (($amsva_search ?? '') !== ''): ?><a class="amsva-btn amsva-btn-outline amsva-btn-sm" href="<?= View::e($amsva_resource_url) ?>"><i class="bi bi-x-lg"></i> Clear</a><?php endif; ?>
+        <?php if (($amsva_search ?? '') !== ''): ?><a class="amsva-btn amsva-btn-outline amsva-btn-sm" data-amsva-live-clear href="<?= View::e($amsva_resource_url) ?>"><i class="bi bi-x-lg"></i> Clear</a><?php endif; ?>
     </form>
     <?php endif; ?>
 
+    <div data-amsva-live-status role="status" aria-live="polite"></div>
+    <div data-amsva-live-results>
     <div class="amsva-datagrid-wrap">
         <table class="amsva-datagrid">
             <thead>
@@ -135,5 +137,6 @@ $amsva_cell = static function (string $amsva_column, mixed $amsva_value, array $
 
     <div class="px-3 py-3" style="border-top:1px solid var(--amsva-border)">
         <?= View::make('admin/partials/pagination', ['amsva_pagination' => $amsva_pagination ?? null]) ?>
+    </div>
     </div>
 </div>
