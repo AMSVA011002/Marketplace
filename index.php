@@ -17,6 +17,8 @@ define('AMSVA_START', microtime(true));
 
 require __DIR__ . '/app/Core/Config.php';
 require __DIR__ . '/app/Core/Db.php';
+require __DIR__ . '/app/Core/Schema.php';
+require __DIR__ . '/app/Core/Finance.php';
 require __DIR__ . '/app/Core/Http.php';
 require __DIR__ . '/app/Core/Router.php';
 require __DIR__ . '/app/Core/Support.php';
@@ -28,6 +30,7 @@ require __DIR__ . '/app/Controllers/BaseController.php';
 require __DIR__ . '/app/Controllers/ShopController.php';
 require __DIR__ . '/app/Controllers/AdminController.php';
 require __DIR__ . '/app/Controllers/ResourceController.php';
+require __DIR__ . '/app/Controllers/FinanceController.php';
 
 // A fresh deployment has no tables yet. Guide the owner to setup instead of
 // connecting to an uninitialised database and showing a generic 500 error.
@@ -122,6 +125,19 @@ $amsva_router->post('/admin/login', [AdminController::class, 'loginPost']);
 $amsva_router->post('/admin/logout', [AdminController::class, 'logout']);
 $amsva_router->get('/admin/dashboard', [AdminController::class, 'dashboard']);
 
+$amsva_router->get('/admin/finance', [FinanceController::class, 'dashboard']);
+$amsva_router->post('/admin/finance/setup', [FinanceController::class, 'setup']);
+$amsva_router->get('/admin/finance/entries', [FinanceController::class, 'entries']);
+$amsva_router->post('/admin/finance/entries', [FinanceController::class, 'storeEntry']);
+$amsva_router->post('/admin/finance/reverse/{id}', [FinanceController::class, 'reverseEntry']);
+$amsva_router->get('/admin/finance/taxes', [FinanceController::class, 'taxes']);
+$amsva_router->post('/admin/finance/taxes/category', [FinanceController::class, 'storeCategory']);
+$amsva_router->post('/admin/finance/taxes/rate', [FinanceController::class, 'storeRate']);
+$amsva_router->post('/admin/finance/taxes/rate/{id}', [FinanceController::class, 'updateRate']);
+$amsva_router->post('/admin/finance/taxes/delete/{id}', [FinanceController::class, 'deleteRate']);
+$amsva_router->post('/admin/finance/taxes/category/delete/{id}', [FinanceController::class, 'deleteCategory']);
+$amsva_router->get('/admin/finance/export', [FinanceController::class, 'export']);
+
 $amsva_router->get('/admin/catalog/products', [AdminController::class, 'products']);
 $amsva_router->get('/admin/catalog/products/create', [AdminController::class, 'productCreate']);
 $amsva_router->post('/admin/catalog/products/create', [AdminController::class, 'productStore']);
@@ -184,6 +200,36 @@ try {
         Session::put('amsva_admin_intended', $amsva_path);
         header('Location: ' . Helper::url('/admin/login'));
         exit;
+    }
+
+    if (str_starts_with($amsva_path, '/admin') && Auth::adminCheck()) {
+        $amsva_signed_in = Auth::admin();
+        if ($amsva_signed_in === null || (int) ($amsva_signed_in['status'] ?? 0) !== 1 || empty($amsva_signed_in['role_name'])) {
+            Auth::adminLogout();
+            header('Location: ' . Helper::url('/admin/login'));
+            exit;
+        }
+        $amsva_is_finance_path = $amsva_path === '/admin/finance' || str_starts_with($amsva_path, '/admin/finance/');
+        $amsva_is_legacy_tax = $amsva_path === '/admin/settings/taxes' || str_starts_with($amsva_path, '/admin/settings/taxes/');
+        if ($amsva_is_legacy_tax) {
+            // Do not leave an unaudited bypass around finance tax management.
+            if (Auth::financeAccess() && $amsva_method === 'GET') {
+                header('Location: ' . Helper::url('/admin/finance/taxes'));
+                exit;
+            }
+            BaseController::abort(403, 'Use the finance tax management section.');
+        }
+        if ($amsva_is_finance_path && ! Auth::financeAccess()) {
+            BaseController::abort(403, 'Finance access is restricted.');
+        }
+        $amsva_is_identity_management = preg_match('#^/admin/settings/(users|roles)(/|$)#', $amsva_path) === 1;
+        if ($amsva_is_identity_management && (($amsva_signed_in['role_name'] ?? '') !== 'Administrator' || ($amsva_signed_in['role_permission_type'] ?? '') !== 'all')) {
+            BaseController::abort(403, 'Only an administrator may manage users and roles.');
+        }
+        if (Auth::financeStaff() && ! $amsva_is_finance_path
+            && ! in_array($amsva_path, ['/admin', '/admin/login', '/admin/logout', '/admin/user/account'], true)) {
+            BaseController::abort(403, 'This account is restricted to the finance section.');
+        }
     }
 
     if (! $amsva_router->match($amsva_method, $amsva_path)) {

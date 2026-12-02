@@ -443,7 +443,9 @@ class ShopController extends BaseController
             $this->flashRedirect('warning', 'Your cart is empty.', '/cart');
         }
 
+        Cart::refreshTaxRates();
         Cart::recalculate();
+        Session::put('amsva_reviewed_tax_fingerprint', Cart::taxFingerprint());
 
         $amsva_billing  = Cart::address('billing');
         $amsva_shipping = Cart::address('shipping');
@@ -532,6 +534,9 @@ class ShopController extends BaseController
             ]);
         }
 
+        Cart::refreshTaxRates();
+        Cart::recalculate();
+
         // Pre-fill the account e-mail for guest checkouts.
         Session::put('amsva_checkout_email', Request::string('email'));
         Session::put('amsva_checkout_first_name', Request::string('first_name'));
@@ -599,7 +604,12 @@ class ShopController extends BaseController
             $amsva_payment_method = 'cod';
         }
 
+        Cart::refreshTaxRates();
         Cart::recalculate();
+        $amsva_reviewed_tax = (string) Session::get('amsva_reviewed_tax_fingerprint', '');
+        if ($amsva_reviewed_tax === '' || ! hash_equals($amsva_reviewed_tax, Cart::taxFingerprint())) {
+            $this->respond(false, 'Tax rates changed. Please reload checkout and review the updated total before placing your order.', '/checkout');
+        }
 
         $amsva_result = Orders::placeOrder([
             'billing'        => $amsva_billing,
@@ -622,6 +632,7 @@ class ShopController extends BaseController
         $amsva_order = Orders::orderById($amsva_order_id);
 
         Session::forget('amsva_payment_method');
+        Session::forget('amsva_reviewed_tax_fingerprint');
 
         if ($amsva_order !== null) {
             Mail::send(

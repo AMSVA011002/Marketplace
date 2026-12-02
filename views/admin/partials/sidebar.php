@@ -72,11 +72,17 @@ $amsva_menu = [
         ['label' => 'Channels', 'path' => 'admin/settings/channels'],
         ['label' => 'Users', 'path' => 'admin/settings/users'],
         ['label' => 'Roles', 'path' => 'admin/settings/roles'],
-        ['label' => 'Taxes', 'type' => 'heading'],
-        ['label' => 'Tax Categories', 'path' => 'admin/settings/taxes/tax-categories'],
-        ['label' => 'Tax Rates', 'path' => 'admin/settings/taxes/tax-rates'],
     ]],
 ];
+
+if (Auth::financeAccess()) {
+    $amsva_finance_menu = [
+        ['type' => 'link', 'label' => 'Finance overview', 'icon' => 'bi-graph-up-arrow', 'path' => 'admin/finance'],
+        ['type' => 'link', 'label' => 'Cash & purchases', 'icon' => 'bi-journal-text', 'path' => 'admin/finance/entries'],
+        ['type' => 'link', 'label' => 'Taxes', 'icon' => 'bi-percent', 'path' => 'admin/finance/taxes'],
+    ];
+    $amsva_menu = Auth::financeStaff() ? $amsva_finance_menu : array_merge($amsva_finance_menu, $amsva_menu);
+}
 
 $amsva_render_items = static function (array $amsva_items) use ($amsva_base_url, $amsva_is_active): void {
     foreach ($amsva_items as $amsva_item) {
@@ -90,7 +96,7 @@ $amsva_render_items = static function (array $amsva_items) use ($amsva_base_url,
 };
 ?>
 <aside class="amsva-sidebar" data-amsva-sidebar>
-    <a class="amsva-sidebar-brand" href="<?= View::e($amsva_base_url) ?>admin/dashboard" style="text-decoration:none">
+    <a class="amsva-sidebar-brand" href="<?= View::e($amsva_base_url . (Auth::financeStaff() ? 'admin/finance' : 'admin/dashboard')) ?>" style="text-decoration:none">
         <span class="amsva-sidebar-brand-mark">AM</span>
         <span class="amsva-sidebar-brand-text">AMSVA<small>Marketplace Admin</small></span>
     </a>

@@ -382,6 +382,18 @@ return [
         'indexes' => ['term'],
     ],
 
+    /* Finance cash journal. Reversals are new rows, never destructive edits. */
+    'finance_entries' => [
+        'columns' => [
+            'id' => 'pk', 'entry_date' => 'date', 'kind' => 'string:30',
+            'amount' => 'decimal:12,2', 'currency' => 'string:10', 'description' => 'string:191',
+            'counterparty' => 'string:191', 'reference' => 'string:100',
+            'created_by' => 'int', 'reversal_of' => 'intnull', 'created_at' => 'datetime',
+        ],
+        'indexes' => ['entry_date', 'kind'],
+        'unique' => ['reversal_of'],
+    ],
+
     /* ---------------------------------------------------------------------
      | System — users, roles, taxes
      * -------------------------------------------------------------------*/

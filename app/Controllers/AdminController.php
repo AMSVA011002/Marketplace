@@ -14,13 +14,13 @@ class AdminController extends BaseController
     {
         $this->requireAdmin();
 
-        $this->redirect('/admin/dashboard');
+        $this->redirect(Auth::financeStaff() ? '/admin/finance' : '/admin/dashboard');
     }
 
     public function login(array $amsva_params = []): void
     {
         if (Auth::adminCheck()) {
-            $this->redirect('/admin/dashboard');
+            $this->redirect(Auth::financeStaff() ? '/admin/finance' : '/admin/dashboard');
         }
 
         View::render('admin/pages/login', [
@@ -38,7 +38,10 @@ class AdminController extends BaseController
         $amsva_password = (string) (Request::post('password') ?? '');
 
         if (Auth::adminAttempt($amsva_email, $amsva_password)) {
-            $amsva_intended = $this->intendedUrl('amsva_admin_intended', '/admin/dashboard');
+            $amsva_intended = $this->intendedUrl('amsva_admin_intended', Auth::financeStaff() ? '/admin/finance' : '/admin/dashboard');
+            if (Auth::financeStaff() && ! ($amsva_intended === '/admin/finance' || str_starts_with($amsva_intended, '/admin/finance/'))) {
+                $amsva_intended = '/admin/finance';
+            }
             Flash::success('Welcome back, ' . ((string) (Auth::admin()['name'] ?? 'Admin')) . '!');
             $this->redirect($amsva_intended);
         }

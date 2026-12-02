@@ -150,6 +150,9 @@ class ResourceController extends BaseController
             $this->redirect($this->baseUrl($amsva_definition) . '/create');
         }
 
+        if (($amsva_definition['table'] ?? '') === 'roles' && in_array((string) ($amsva_payload['name'] ?? ''), array_merge(['Administrator'], Finance::AMSVA_ROLES), true)) {
+            $this->flashRedirect('error', 'This role name is reserved.', $this->baseUrl($amsva_definition));
+        }
         $amsva_id = Db::insert((string) $amsva_definition['table'], $amsva_payload);
 
         Flash::success((string) $amsva_definition['title'] . ' record created successfully.');
@@ -195,6 +198,13 @@ class ResourceController extends BaseController
             $this->redirect($this->baseUrl($amsva_definition) . '/edit/' . $amsva_id);
         }
 
+        if ($amsva_table === 'roles') {
+            $amsva_existing_role = (string) Db::value('SELECT `name` FROM `roles` WHERE `id` = ?', [$amsva_id], '');
+            $amsva_reserved = array_merge(['Administrator'], Finance::AMSVA_ROLES);
+            if (in_array($amsva_existing_role, $amsva_reserved, true) || in_array((string) ($amsva_payload['name'] ?? ''), $amsva_reserved, true)) {
+                $this->flashRedirect('error', 'System roles cannot be renamed or changed.', $this->baseUrl($amsva_definition));
+            }
+        }
         Db::update($amsva_table, $amsva_payload, '`id` = ?', [$amsva_id]);
 
         Flash::success('Record updated successfully.');
@@ -210,6 +220,9 @@ class ResourceController extends BaseController
         $amsva_table = (string) $amsva_definition['table'];
         $amsva_id = (int) ($amsva_params['id'] ?? 0);
 
+        if ($amsva_table === 'roles' && (in_array((string) Db::value('SELECT `name` FROM `roles` WHERE `id` = ?', [$amsva_id], ''), array_merge(['Administrator'], Finance::AMSVA_ROLES), true) || Db::count('core_users', '`role_id` = ?', [$amsva_id]) > 0)) {
+            $this->flashRedirect('error', 'System roles and roles assigned to users cannot be deleted.', $this->baseUrl($amsva_definition));
+        }
         if (in_array($amsva_id, array_map('intval', (array) ($amsva_definition['protect'] ?? [])), true)) {
             Flash::error('This record is protected and cannot be deleted.');
             $this->redirect($this->baseUrl($amsva_definition));

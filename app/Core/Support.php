@@ -71,12 +71,7 @@ final class Helper
             return $amsva_cached;
         }
 
-        try {
-            $amsva_cached = (string) (Db::value('SELECT `code` FROM `currencies` ORDER BY `id` LIMIT 1') ?? Config::get('store.base_currency', 'USD'));
-        } catch (Throwable $amsva_throwable) {
-            $amsva_cached = (string) Config::get('store.base_currency', 'USD');
-        }
-
+        $amsva_cached = strtoupper((string) Config::get('store.base_currency', 'USD'));
         return $amsva_cached;
     }
 

@@ -1,0 +1,29 @@
+<?php /** Configurable rates. This application currently applies one mapped rate per product/country. */ ?>
+<?= View::make('admin/partials/page-head', ['amsva_page_title' => 'Taxes', 'amsva_page_sub' => 'Manage categories and the rates applied to future checkout calculations.']) ?>
+<div class="alert alert-warning">Tax rules are not pre-configured for Sri Lanka. Confirm VAT, SSCL, registration, exemptions and effective dates with a qualified accountant. Checkout applies the latest matching mapped rate per product and country; it does not calculate multiple or compound taxes, input credits, tax returns or statutory filings. The existing demo US rates are sample data.</div>
+<div class="row g-3 mb-3">
+<div class="col-xl-4"><div class="amsva-card h-100"><div class="amsva-card-head"><h2 class="amsva-card-title">Add a tax category</h2></div><div class="amsva-card-body">
+<form method="post" action="<?= View::e(Helper::url('/admin/finance/taxes/category')) ?>"><?= Auth::csrfField() ?>
+    <div class="mb-3"><label class="amsva-form-label" for="amsvaTaxCode">Code</label><input class="amsva-input" id="amsvaTaxCode" name="code" maxlength="100" placeholder="STANDARD" required></div>
+    <div class="mb-3"><label class="amsva-form-label" for="amsvaTaxName">Category name</label><input class="amsva-input" id="amsvaTaxName" name="name" maxlength="100" placeholder="Standard goods" required></div>
+    <button type="submit" class="amsva-btn amsva-btn-primary">Add category</button>
+</form></div></div></div>
+<div class="col-xl-8"><div class="amsva-card h-100"><div class="amsva-card-head"><h2 class="amsva-card-title">Add a tax rate</h2></div><div class="amsva-card-body">
+<form method="post" action="<?= View::e(Helper::url('/admin/finance/taxes/rate')) ?>"><?= Auth::csrfField() ?>
+<div class="row g-3"><div class="col-md-4"><label class="amsva-form-label" for="amsvaRateName">Name</label><input class="amsva-input" id="amsvaRateName" name="identifier" maxlength="100" placeholder="VAT" required></div><div class="col-md-3"><label class="amsva-form-label" for="amsvaCountry">Country code</label><input class="amsva-input" id="amsvaCountry" name="country" maxlength="2" value="LK" required></div><div class="col-md-2"><label class="amsva-form-label" for="amsvaRate">Rate %</label><input class="amsva-input" id="amsvaRate" name="tax_rate" type="number" min="0" max="100" step="0.0001" required></div><div class="col-md-3"><label class="amsva-form-label" for="amsvaCategory">Category</label><select class="amsva-select" id="amsvaCategory" name="tax_category_id" required><?php foreach ($amsva_categories as $amsva_category): ?><option value="<?= (int) $amsva_category['id'] ?>"><?= View::e($amsva_category['name']) ?></option><?php endforeach; ?></select></div></div>
+<div class="mt-3"><button type="submit" class="amsva-btn amsva-btn-primary" <?= $amsva_categories ? '' : 'disabled' ?>>Add rate</button></div></form>
+</div></div></div></div>
+<div class="amsva-card mb-3"><div class="amsva-card-head"><h2 class="amsva-card-title">Tax rates</h2></div><div class="amsva-card-body">
+<?php foreach ($amsva_rates as $amsva_tax): ?>
+<div class="border rounded p-3 mb-3"><form method="post" action="<?= View::e(Helper::url('/admin/finance/taxes/rate/' . (int) $amsva_tax['id'])) ?>"><?= Auth::csrfField() ?><div class="row g-2 align-items-end">
+    <div class="col-lg-3"><label class="amsva-form-label">Name</label><input class="amsva-input" name="identifier" maxlength="100" value="<?= View::e($amsva_tax['identifier']) ?>" required></div>
+    <div class="col-lg-2"><label class="amsva-form-label">Country</label><input class="amsva-input" name="country" maxlength="2" value="<?= View::e($amsva_tax['country']) ?>" required></div>
+    <div class="col-lg-2"><label class="amsva-form-label">Rate %</label><input class="amsva-input" type="number" name="tax_rate" min="0" max="100" step="0.0001" value="<?= View::e((string) $amsva_tax['tax_rate']) ?>" required></div>
+    <div class="col-lg-3"><label class="amsva-form-label">Category</label><select class="amsva-select" name="tax_category_id" required><?php foreach ($amsva_categories as $amsva_category): ?><option value="<?= (int) $amsva_category['id'] ?>" <?= (int) $amsva_tax['tax_category_id'] === (int) $amsva_category['id'] ? 'selected' : '' ?>><?= View::e($amsva_category['name']) ?></option><?php endforeach; ?></select></div>
+    <div class="col-lg-2"><button type="submit" class="amsva-btn amsva-btn-outline">Save</button></div>
+</div></form>
+<form method="post" class="mt-2" action="<?= View::e(Helper::url('/admin/finance/taxes/delete/' . (int) $amsva_tax['id'])) ?>" onsubmit="return confirm('Remove this rate and all its mappings? This changes future checkout calculations.');"><?= Auth::csrfField() ?><button type="submit" class="amsva-btn amsva-btn-outline amsva-btn-xs text-danger">Remove rate</button></form></div>
+<?php endforeach; ?>
+<?php if (! $amsva_rates): ?><p class="text-muted mb-0">No tax rates configured.</p><?php endif; ?>
+</div></div>
+<div class="amsva-card"><div class="amsva-card-head"><h2 class="amsva-card-title">Tax categories</h2></div><div class="amsva-datagrid-wrap"><table class="amsva-datagrid"><thead><tr><th>Code</th><th>Category</th><th></th></tr></thead><tbody><?php foreach ($amsva_categories as $amsva_category): ?><tr><td><?= View::e($amsva_category['code']) ?></td><td><?= View::e($amsva_category['name']) ?></td><td class="text-end"><form method="post" action="<?= View::e(Helper::url('/admin/finance/taxes/category/delete/' . (int) $amsva_category['id'])) ?>" onsubmit="return confirm('Remove this unused category?');"><?= Auth::csrfField() ?><button class="amsva-btn amsva-btn-outline amsva-btn-xs text-danger" type="submit">Remove</button></form></td></tr><?php endforeach; ?></tbody></table></div></div>

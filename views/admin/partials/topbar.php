@@ -21,18 +21,22 @@ $amsva_pending     = (int) Db::value("SELECT COUNT(*) FROM `orders` WHERE `statu
 
     <div class="amsva-topbar-title"><?= View::e($amsva_page_title) ?></div>
 
+    <?php if (! Auth::financeStaff()): ?>
     <form class="amsva-topbar-search" method="get" action="<?= View::e($amsva_base_url) ?>admin/catalog/products" role="search">
         <i class="bi bi-search"></i>
         <label class="visually-hidden" for="amsvaAdminSearch">Search products</label>
         <input type="search" id="amsvaAdminSearch" name="search" placeholder="Search products by name or SKU…" autocomplete="off">
     </form>
+    <?php endif; ?>
 
     <div class="amsva-topbar-actions">
         <a class="amsva-topbar-icon" href="<?= View::e($amsva_base_url) ?>" target="_blank" rel="noopener" title="View storefront" aria-label="View storefront"><i class="bi bi-shop"></i></a>
+        <?php if (! Auth::financeStaff()): ?>
         <a class="amsva-topbar-icon" href="<?= View::e($amsva_base_url) ?>admin/sales/orders?status=pending" title="Pending orders" aria-label="Pending orders">
             <i class="bi bi-bell"></i>
             <?php if ($amsva_pending > 0): ?><span class="amsva-dot"></span><?php endif; ?>
         </a>
+        <?php endif; ?>
 
         <div class="dropdown">
             <button class="amsva-user-menu" type="button" data-bs-toggle="dropdown" aria-expanded="false">

@@ -452,3 +452,13 @@ body.admin-body a:hover { color: #0037C4; }
 .amsva-datagrid .amsva-cell-thumb { display: inline-block; }
 .amsva-page-link.is-disabled { background: #fff; }
 .amsva-topbar .dropdown-menu { --bs-dropdown-link-active-bg: var(--amsva-navy); }
+
+/* Finance dashboard comparisons */
+.amsva-finance-chart-row { margin-bottom: 17px; }
+.amsva-finance-chart-row strong { display: block; color: var(--amsva-navy); font-size: 12px; margin-bottom: 5px; }
+.amsva-finance-chart-line { display: flex; align-items: center; gap: 8px; min-height: 20px; font-size: 11px; color: var(--amsva-muted); }
+.amsva-finance-bar { display: inline-block; background: var(--amsva-navy); min-width: 2px; max-width: 72%; height: 9px; border-radius: 5px; }
+.amsva-finance-bar.is-previous { background: #7190ee; }
+.amsva-finance-breakdown { display: grid; grid-template-columns: 1fr auto; gap: 10px 20px; margin: 0 0 16px; }
+.amsva-finance-breakdown dt { color: var(--amsva-muted); font-weight: 400; }
+.amsva-finance-breakdown dd { text-align: right; margin: 0; font-weight: 500; }

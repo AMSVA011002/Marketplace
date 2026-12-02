@@ -84,7 +84,7 @@ final class Seed
             'theme'                => 'default',
             'hostname'             => '',
             'default_locale_code'  => 'en',
-            'base_currency_code'   => 'USD',
+            'base_currency_code'   => (string) Config::get('store.base_currency', 'USD'),
             'root_category_id'     => $amsva_root_category_id,
             'home_seo'             => json_encode([
                 'meta_title'       => 'AMSVA Marketplace — Bagisto style eCommerce',
@@ -164,6 +164,9 @@ final class Seed
             'name' => 'Sales', 'description' => 'Can manage orders, shipments, invoices and refunds.',
             'permission_type' => 'custom', 'created_at' => Db::now(),
         ]);
+        foreach (['Finance Manager', 'Finance Executive', 'Finance Assistant'] as $amsva_role_name) {
+            Db::insert('roles', ['name' => $amsva_role_name, 'description' => 'Finance division access only.', 'permission_type' => 'custom', 'created_at' => Db::now()]);
+        }
 
         Db::insert('core_users', [
             'name'      => (string) $amsva_admin['name'],
