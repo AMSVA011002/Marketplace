@@ -1,0 +1,172 @@
+<?php
+/**
+ * AMSVA Marketplace — Schema builder.
+ *
+ * Renders database/schema.php into MySQL or SQLite DDL so the same definition
+ * installs identically on a shared host and in the local sandbox.
+ */
+
+declare(strict_types=1);
+
+final class Schema
+{
+    /** Load the raw schema definition. */
+    public static function definition(): array
+    {
+        return require Config::rootPath() . '/database/schema.php';
+    }
+
+    /** Generate every CREATE TABLE statement for a driver. */
+    public static function statements(string $amsva_driver): array
+    {
+        $amsva_definition = self::definition();
+        $amsva_statements = [];
+
+        foreach ($amsva_definition as $amsva_table => $amsva_spec) {
+            $amsva_statements[] = self::createTable($amsva_driver, (string) $amsva_table, (array) $amsva_spec);
+        }
+
+        return $amsva_statements;
+    }
+
+    /** Render one CREATE TABLE statement. */
+    private static function createTable(string $amsva_driver, string $amsva_table, array $amsva_spec): string
+    {
+        $amsva_is_mysql = $amsva_driver === 'mysql';
+        $amsva_lines = [];
+
+        foreach ((array) ($amsva_spec['columns'] ?? []) as $amsva_column => $amsva_type) {
+            $amsva_lines[] = '    `' . $amsva_column . '` ' . self::columnType($amsva_is_mysql, (string) $amsva_type);
+        }
+
+        foreach ((array) ($amsva_spec['indexes'] ?? []) as $amsva_index) {
+            $amsva_columns = is_array($amsva_index) ? $amsva_index : [$amsva_index];
+            $amsva_name    = $amsva_table . '_' . implode('_', $amsva_columns);
+            $amsva_escaped = implode('`, `', array_map(static fn ($amsva_c) => (string) $amsva_c, $amsva_columns));
+
+            if ($amsva_is_mysql) {
+                $amsva_lines[] = '    INDEX `' . $amsva_name . '` (`' . $amsva_escaped . '`)';
+            } else {
+                // SQLite creates secondary indexes in separate statements.
+                continue;
+            }
+        }
+
+        foreach (self::uniqueIndexes($amsva_table, $amsva_spec) as [$amsva_name, $amsva_columns]) {
+            if ($amsva_is_mysql) {
+                $amsva_lines[] = '    UNIQUE KEY `' . $amsva_name . '` (`' . $amsva_columns . '`)';
+            }
+            // SQLite gets a separate CREATE UNIQUE INDEX (see indexStatements()).
+        }
+
+        $amsva_sql = 'CREATE TABLE IF NOT EXISTS `' . $amsva_table . "` (\n" . implode(",\n", $amsva_lines) . "\n)";
+
+        if ($amsva_is_mysql) {
+            $amsva_sql .= ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+        }
+
+        return $amsva_sql;
+    }
+
+    /** Extra statements that must run after the tables (SQLite indexes). */
+    public static function indexStatements(string $amsva_driver): array
+    {
+        if ($amsva_driver === 'mysql') {
+            return [];
+        }
+
+        $amsva_statements = [];
+
+        foreach (self::definition() as $amsva_table => $amsva_spec) {
+            foreach ((array) ($amsva_spec['indexes'] ?? []) as $amsva_index) {
+                $amsva_columns = is_array($amsva_index) ? $amsva_index : [$amsva_index];
+                $amsva_name    = $amsva_table . '_' . implode('_', $amsva_columns);
+                $amsva_escaped = implode('`, `', array_map(static fn ($amsva_c) => (string) $amsva_c, $amsva_columns));
+
+                $amsva_statements[] = sprintf('CREATE INDEX IF NOT EXISTS `%s` ON `%s` (`%s`)', $amsva_name, $amsva_table, $amsva_escaped);
+            }
+        }
+
+        foreach (self::definition() as $amsva_table => $amsva_spec) {
+            foreach (self::uniqueIndexes((string) $amsva_table, (array) $amsva_spec) as [$amsva_name, $amsva_columns]) {
+                $amsva_statements[] = sprintf('CREATE UNIQUE INDEX IF NOT EXISTS `%s` ON `%s` (`%s`)', $amsva_name, $amsva_table, $amsva_columns);
+            }
+        }
+
+        return $amsva_statements;
+    }
+
+    /** @return array<int, array{0: string, 1: string}> [index name, `a`, `b` column list] */
+    private static function uniqueIndexes(string $amsva_table, array $amsva_spec): array
+    {
+        $amsva_result = [];
+
+        foreach ((array) ($amsva_spec['unique'] ?? []) as $amsva_unique) {
+            $amsva_columns  = is_array($amsva_unique) ? $amsva_unique : [$amsva_unique];
+            $amsva_result[] = [
+                $amsva_table . '_' . implode('_', array_map('strval', $amsva_columns)) . '_unique',
+                implode('`, `', array_map(static fn ($amsva_c) => (string) $amsva_c, $amsva_columns)),
+            ];
+        }
+
+        return $amsva_result;
+    }
+
+    /** Map the schema DSL to a physical column type. */
+    private static function columnType(bool $amsva_is_mysql, string $amsva_type): string
+    {
+        [$amsva_kind, $amsva_args] = array_pad(explode(':', $amsva_type, 2), 2, '');
+
+        if ($amsva_is_mysql) {
+            return match ($amsva_kind) {
+                'pk'       => 'BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY',
+                'int'      => 'INT NOT NULL DEFAULT 0',
+                'intnull'  => 'INT NULL',
+                'string'   => sprintf('VARCHAR(%d) NULL', $amsva_args !== '' ? (int) $amsva_args : 191),
+                'decimalnull' => sprintf('DECIMAL(%s) NULL', $amsva_args !== '' ? $amsva_args : '12,4'),
+                'text'     => 'LONGTEXT NULL',
+                'decimal'  => sprintf('DECIMAL(%s) NOT NULL DEFAULT 0', $amsva_args !== '' ? $amsva_args : '12,4'),
+                'bool'     => 'TINYINT(1) NOT NULL DEFAULT 0',
+                'date'     => 'DATE NULL',
+                'datetime' => 'TIMESTAMP NULL DEFAULT NULL',
+                'json'     => 'JSON NULL',
+                default    => 'TEXT NULL',
+            };
+        }
+
+        return match ($amsva_kind) {
+            'pk'       => 'INTEGER PRIMARY KEY AUTOINCREMENT',
+            'int'      => 'INTEGER NOT NULL DEFAULT 0',
+            'intnull'  => 'INTEGER NULL',
+            'string'   => sprintf('VARCHAR(%d) NULL', $amsva_args !== '' ? (int) $amsva_args : 191),
+            'decimalnull' => 'NUMERIC NULL',
+            'text'     => 'TEXT NULL',
+            'decimal'  => 'NUMERIC NOT NULL DEFAULT 0',
+            'bool'     => 'INTEGER NOT NULL DEFAULT 0',
+            'date'     => 'TEXT NULL',
+            'datetime' => 'TEXT NULL',
+            'json'     => 'TEXT NULL',
+            default    => 'TEXT NULL',
+        };
+    }
+
+    /** Drop every table (used by the installer reset option). */
+    public static function dropStatements(string $amsva_driver): array
+    {
+        $amsva_statements = [];
+
+        if ($amsva_driver === 'mysql') {
+            $amsva_statements[] = 'SET FOREIGN_KEY_CHECKS = 0';
+        }
+
+        foreach (array_keys(self::definition()) as $amsva_table) {
+            $amsva_statements[] = 'DROP TABLE IF EXISTS `' . $amsva_table . '`';
+        }
+
+        if ($amsva_driver === 'mysql') {
+            $amsva_statements[] = 'SET FOREIGN_KEY_CHECKS = 1';
+        }
+
+        return $amsva_statements;
+    }
+}
