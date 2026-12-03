@@ -75,13 +75,13 @@ $amsva_customer = $amsva_customer ?? [];
                             <div class="col-md-4">
                                 <label class="form-amsva-label" for="amsvaProfileNew">New Password</label>
                                 <div class="amsva-password">
-                                    <input class="form-amsva-control" type="password" id="amsvaProfileNew" name="new_password" minlength="6" autocomplete="new-password">
+                                    <input class="form-amsva-control" type="password" id="amsvaProfileNew" name="new_password" minlength="12" maxlength="72" autocomplete="new-password">
                                     <button type="button" class="amsva-password-toggle" data-amsva-password-toggle aria-label="Show password"><i class="bi bi-eye"></i></button>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <label class="form-amsva-label" for="amsvaProfileConfirm">Confirm New Password</label>
-                                <input class="form-amsva-control" type="password" id="amsvaProfileConfirm" name="new_password_confirmation" minlength="6" autocomplete="new-password">
+                                <input class="form-amsva-control" type="password" id="amsvaProfileConfirm" name="new_password_confirmation" minlength="12" maxlength="72" autocomplete="new-password">
                             </div>
                         </div>
                     </div>

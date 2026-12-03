@@ -23,14 +23,14 @@ $amsva_token = $amsva_token ?? '';
                         <div class="mb-3">
                             <label class="form-amsva-label" for="amsvaResetPassword">New Password <span class="text-danger">*</span></label>
                             <div class="amsva-password">
-                                <input class="form-amsva-control" type="password" id="amsvaResetPassword" name="password" minlength="6" required autocomplete="new-password">
+                                <input class="form-amsva-control" type="password" id="amsvaResetPassword" name="password" minlength="12" maxlength="72" required autocomplete="new-password">
                                 <button type="button" class="amsva-password-toggle" data-amsva-password-toggle aria-label="Show password"><i class="bi bi-eye"></i></button>
                             </div>
                         </div>
 
                         <div class="mb-4">
                             <label class="form-amsva-label" for="amsvaResetConfirm">Confirm New Password <span class="text-danger">*</span></label>
-                            <input class="form-amsva-control" type="password" id="amsvaResetConfirm" name="password_confirmation" minlength="6" required autocomplete="new-password">
+                            <input class="form-amsva-control" type="password" id="amsvaResetConfirm" name="password_confirmation" minlength="12" maxlength="72" required autocomplete="new-password">
                         </div>
 
                         <button type="submit" class="btn btn-amsva-primary w-100 btn-amsva-lg">Reset Password</button>

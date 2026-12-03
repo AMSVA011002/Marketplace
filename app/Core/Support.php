@@ -230,6 +230,18 @@ final class Helper
         return substr(str_replace(['+', '/', '='], '', base64_encode(random_bytes($amsva_length))), 0, $amsva_length);
     }
 
+    /** bcrypt has a 72-byte limit; reject rather than silently truncate. */
+    public static function validNewPassword(mixed $value): bool
+    {
+        return is_string($value) && strlen($value) >= 12 && strlen($value) <= 72 && !str_contains($value, "\0");
+    }
+
+    /** Avoid bcrypt's silent truncation when checking existing passwords. */
+    public static function verifyPassword(mixed $value, string $hash): bool
+    {
+        return is_string($value) && strlen($value) <= 72 && !str_contains($value, "\0") && password_verify($value, $hash);
+    }
+
     /** Hash a password. */
     public static function hash(string $amsva_plain): string
     {

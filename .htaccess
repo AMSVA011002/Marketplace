@@ -13,32 +13,38 @@ DirectoryIndex index.php
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # 1. Never serve sources, configuration or private storage over HTTP.
-    RewriteRule ^(app|database|views|tests|tools)(/|$) - [F,L]
-    RewriteRule ^config\.php$ - [F,L]
-    RewriteRule ^storage/(config|database|logs|sessions|cache)(/|$) - [F,L]
+    # Defense in depth for legacy project-root hosting. Prefer public/ instead.
+    RewriteRule (^|/)\. - [F,L]
+    RewriteRule ^(app|database|views|tests|tools|docs|public)(/|$) - [F,L,NC]
+    RewriteRule ^storage/(?!uploads/) - [F,L,NC]
 
-    # The installer is only useful before the store exists; lock it afterwards.
+    # The installer is also locked by PHP itself after installation.
     RewriteCond %{DOCUMENT_ROOT}/storage/installed -f
     RewriteRule ^install\.php$ - [F,L]
+    RewriteRule ^(index|install)\.php$ - [L]
 
-    # Catalog uploads are public images only; never execute or expose other files.
-    RewriteCond %{REQUEST_URI} !\.(jpe?g|png|gif|webp)$ [NC]
+    # Only known static asset types may be served; never execute uploaded scripts.
+    # Uploads are images only. Legacy seeded images can be SVG; newly managed
+    # catalog uploads are raster images only.
+    RewriteCond %{REQUEST_URI} !\.(jpg|jpeg|png|gif|webp)$ [NC]
     RewriteRule ^assets/img/(products|categories|brands)/ - [F,L,NC]
-
-    # 2. Real files and directories (assets, uploaded product images, …) as-is.
-    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_URI} !\.(jpg|jpeg|png|gif|webp|svg)$ [NC]
+    RewriteRule ^storage/uploads/ - [F,L,NC]
+    RewriteCond %{REQUEST_URI} !\.(css|js|jpg|jpeg|png|gif|webp|svg|ico|woff|woff2)$ [NC]
+    RewriteRule ^(assets|storage/uploads)/ - [F,L,NC]
     RewriteCond %{REQUEST_FILENAME} -d
-    RewriteRule ^ - [L]
-
-    # 3. Front controller.
+    RewriteRule ^.+ - [F,L]
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule !^(assets/|storage/uploads/) - [F,L,NC]
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^(assets/|storage/uploads/) - [L,NC]
     RewriteRule ^ index.php [L]
 </IfModule>
 
 <IfModule mod_headers.c>
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "SAMEORIGIN"
-    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Referrer-Policy "no-referrer"
     Header always set X-XSS-Protection "1; mode=block"
 </IfModule>
 

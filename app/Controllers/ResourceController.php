@@ -320,7 +320,7 @@ class ResourceController extends BaseController
 
         if (! $amsva_validator->validate()->passes()) {
             Flash::error($amsva_validator->firstError());
-            Session::put('amsva_old_resource', $_POST);
+            Session::put('amsva_old_resource', array_diff_key($_POST, array_flip(['password', 'password_confirmation', '_token'])));
 
             return null;
         }
@@ -348,6 +348,10 @@ class ResourceController extends BaseController
                     break;
 
                 case 'password':
+                    if (!Helper::validNewPassword($amsva_raw)) {
+                        Flash::error('Password must contain 12 to 72 bytes.');
+                        return null;
+                    }
                     $amsva_payload[$amsva_code] = Helper::hash((string) $amsva_raw);
                     break;
 
@@ -363,7 +367,7 @@ class ResourceController extends BaseController
 
                     if (json_last_error() !== JSON_ERROR_NONE) {
                         Flash::error(ucfirst(str_replace('_', ' ', (string) $amsva_code)) . ' must contain valid JSON.');
-                        Session::put('amsva_old_resource', $_POST);
+                        Session::put('amsva_old_resource', array_diff_key($_POST, array_flip(['password', 'password_confirmation', '_token'])));
 
                         return null;
                     }

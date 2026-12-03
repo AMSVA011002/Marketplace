@@ -87,11 +87,11 @@ $amsva_initials    = Helper::initials($amsva_name_parts[0] ?? 'A', $amsva_name_p
                         <div></div>
                         <div>
                             <label class="amsva-form-label" for="amsvaAccountNewPassword">New Password</label>
-                            <input class="amsva-input" type="password" id="amsvaAccountNewPassword" name="new_password" minlength="6" autocomplete="new-password">
+                            <input class="amsva-input" type="password" id="amsvaAccountNewPassword" name="new_password" minlength="12" maxlength="72" autocomplete="new-password">
                         </div>
                         <div>
                             <label class="amsva-form-label" for="amsvaAccountConfirmPassword">Confirm New Password</label>
-                            <input class="amsva-input" type="password" id="amsvaAccountConfirmPassword" name="new_password_confirmation" minlength="6" autocomplete="new-password">
+                            <input class="amsva-input" type="password" id="amsvaAccountConfirmPassword" name="new_password_confirmation" minlength="12" maxlength="72" autocomplete="new-password">
                         </div>
                     </div>
                 </div>

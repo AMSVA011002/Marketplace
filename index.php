@@ -24,6 +24,8 @@ require __DIR__ . '/app/Core/Http.php';
 require __DIR__ . '/app/Core/Router.php';
 require __DIR__ . '/app/Core/Support.php';
 require __DIR__ . '/app/Core/Auth.php';
+require __DIR__ . '/app/Core/PasswordReset.php';
+require __DIR__ . '/app/Core/RateLimit.php';
 require __DIR__ . '/app/Core/SocialAuth.php';
 require __DIR__ . '/app/Core/Catalog.php';
 require __DIR__ . '/app/Core/Cart.php';
@@ -56,6 +58,13 @@ if (! empty($amsva_config['debug'])) {
 date_default_timezone_set((string) Config::get('app.timezone', 'UTC'));
 
 Session::start();
+
+// Authenticated and recovery pages must not be retained in shared/browser caches.
+$amsva_sensitive_path = Request::path();
+if (str_starts_with($amsva_sensitive_path, '/admin') || str_starts_with($amsva_sensitive_path, '/customer') || str_starts_with($amsva_sensitive_path, '/checkout') || str_starts_with($amsva_sensitive_path, '/cart')) {
+    header('Cache-Control: no-store, private');
+}
+if (str_starts_with($amsva_sensitive_path, '/customer/reset-password')) header('Referrer-Policy: no-referrer');
 
 // ---------------------------------------------------------------------
 // Route table
@@ -224,6 +233,12 @@ try {
             header('Location: ' . Helper::url('/admin/login'));
             exit;
         }
+        // Custom-role permissions are not yet consistently enforced by every
+        // admin controller. Fail closed rather than granting broad access.
+        if (($amsva_signed_in['role_permission_type'] ?? '') !== 'all' && !Auth::financeStaff()
+            && !in_array($amsva_path, ['/admin/logout', '/admin/user/account'], true)) {
+            BaseController::abort(403, 'Custom-role access is unavailable until permissions are configured and enforced.');
+        }
         $amsva_is_finance_path = $amsva_path === '/admin/finance' || str_starts_with($amsva_path, '/admin/finance/');
         $amsva_is_legacy_tax = $amsva_path === '/admin/settings/taxes' || str_starts_with($amsva_path, '/admin/settings/taxes/');
         if ($amsva_is_legacy_tax) {
@@ -252,6 +267,22 @@ try {
     }
 
     Auth::verifyCsrf();
+
+    // Shared across sessions on the same host; never trust forwarded client IPs here.
+    $amsva_rate_scope = null;
+    if ($amsva_method === 'POST') {
+        if (in_array($amsva_path, ['/customer/login', '/admin/login'], true)) $amsva_rate_scope = ['login', 15];
+        elseif (in_array($amsva_path, ['/customer/forgot-password', '/customer/reset-password'], true)) $amsva_rate_scope = ['recovery', 8];
+        elseif ($amsva_path === '/customer/register' || ($amsva_path === '/checkout/address' && Request::boolean('create_account'))) $amsva_rate_scope = ['register', 10];
+        elseif (in_array($amsva_path, ['/customer/account/profile', '/admin/user/account'], true)) $amsva_rate_scope = ['account', 20];
+        elseif (preg_match('#^/customer/social/(google|facebook|x)/(start|unlink)$#', $amsva_path)) $amsva_rate_scope = ['social', 20];
+    }
+    if ($amsva_rate_scope !== null && !RateLimit::check($amsva_rate_scope[0], (string) ($_SERVER['REMOTE_ADDR'] ?? ''), $amsva_rate_scope[1], 900)) {
+        http_response_code(429);
+        header('Retry-After: 900');
+        header('Content-Type: text/plain; charset=UTF-8');
+        exit('Too many attempts. Please try again later.');
+    }
 
     $amsva_handler = $amsva_router->matchedHandler();
     $amsva_params  = $amsva_router->params();

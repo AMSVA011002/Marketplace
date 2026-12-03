@@ -12,19 +12,18 @@ final class Auth
      * -------------------------------------------------------------*/
     public static function customerAttempt(string $amsva_email, string $amsva_password): bool
     {
+        if (strlen($amsva_password) > 72 || str_contains($amsva_password, "\0")) return false;
         $amsva_customer = Db::first('SELECT * FROM `customers` WHERE `email` = ? LIMIT 1', [strtolower(trim($amsva_email))]);
 
         if ($amsva_customer === null || (int) $amsva_customer['status'] !== 1) {
             return false;
         }
 
-        if (! password_verify($amsva_password, (string) $amsva_customer['password'])) {
+        if (! Helper::verifyPassword($amsva_password, (string) $amsva_customer['password'])) {
             return false;
         }
 
-        Session::regenerate();
-        Session::put('amsva_customer_id', (int) $amsva_customer['id']);
-        Session::forget('amsva_recent_social_auth');
+        self::customerLogin((int) $amsva_customer['id']);
 
         return true;
     }
@@ -36,7 +35,18 @@ final class Auth
 
     public static function customerId(): int
     {
-        return (int) Session::get('amsva_customer_id', 0);
+        $id = (int) Session::get('amsva_customer_id', 0);
+        if ($id <= 0) return 0;
+        $customer = Db::first('SELECT `password`, `status` FROM `customers` WHERE `id` = ?', [$id]);
+        $fingerprint = Session::get('amsva_customer_auth_fingerprint');
+        if ($customer === null || (int) $customer['status'] !== 1 || !is_string($fingerprint)
+            || !hash_equals($fingerprint, hash('sha256', (string) ($customer['password'] ?? '')))) {
+            Session::forget('amsva_customer_id');
+            Session::forget('amsva_customer_auth_fingerprint');
+            Session::forget('amsva_recent_social_auth');
+            return 0;
+        }
+        return $id;
     }
 
     public static function customer(): ?array
@@ -60,14 +70,18 @@ final class Auth
 
     public static function customerLogin(int $amsva_id): void
     {
+        $customer = Db::first('SELECT `password`, `status` FROM `customers` WHERE `id` = ?', [$amsva_id]);
+        if ($customer === null || (int) $customer['status'] !== 1) throw new RuntimeException('Inactive customer');
         Session::regenerate();
         Session::put('amsva_customer_id', $amsva_id);
+        Session::put('amsva_customer_auth_fingerprint', hash('sha256', (string) ($customer['password'] ?? '')));
         Session::forget('amsva_recent_social_auth');
     }
 
     public static function customerLogout(): void
     {
         Session::forget('amsva_customer_id');
+        Session::forget('amsva_customer_auth_fingerprint');
         Session::forget('amsva_recent_social_auth');
         Session::regenerate();
     }
@@ -75,6 +89,7 @@ final class Auth
     /** Create a customer account and return its id (or throw on duplicate e-mail). */
     public static function registerCustomer(array $amsva_data): int
     {
+        if (!Helper::validNewPassword($amsva_data['password'] ?? null)) throw new InvalidArgumentException('Password must contain 12 to 72 bytes.');
         $amsva_email = strtolower(trim((string) ($amsva_data['email'] ?? '')));
 
         if (Db::count('customers', '`email` = ?', [$amsva_email]) > 0) {
@@ -104,39 +119,25 @@ final class Auth
         return $amsva_id;
     }
 
-    /** Issue a password-reset token and return it. */
-    public static function createResetToken(string $amsva_email): ?string
-    {
-        $amsva_customer = Db::first('SELECT `id` FROM `customers` WHERE `email` = ?', [strtolower(trim($amsva_email))]);
-
-        if ($amsva_customer === null) {
-            return null;
-        }
-
-        $amsva_token = Helper::token(40);
-
-        Db::update('customers', ['token' => $amsva_token, 'updated_at' => Db::now()], '`id` = ?', [(int) $amsva_customer['id']]);
-
-        return $amsva_token;
-    }
-
     /* ---------------------------------------------------------------
      | Admin users (back office)
      * -------------------------------------------------------------*/
     public static function adminAttempt(string $amsva_email, string $amsva_password): bool
     {
+        if (strlen($amsva_password) > 72 || str_contains($amsva_password, "\0")) return false;
         $amsva_user = Db::first('SELECT * FROM `core_users` WHERE `email` = ? LIMIT 1', [strtolower(trim($amsva_email))]);
 
         if ($amsva_user === null || (int) $amsva_user['status'] !== 1) {
             return false;
         }
 
-        if (! password_verify($amsva_password, (string) $amsva_user['password'])) {
+        if (! Helper::verifyPassword($amsva_password, (string) $amsva_user['password'])) {
             return false;
         }
 
         Session::regenerate();
         Session::put('amsva_admin_id', (int) $amsva_user['id']);
+        Session::put('amsva_admin_auth_fingerprint', hash('sha256', (string) $amsva_user['password']));
 
         return true;
     }
@@ -148,7 +149,16 @@ final class Auth
 
     public static function adminId(): int
     {
-        return (int) Session::get('amsva_admin_id', 0);
+        $id = (int) Session::get('amsva_admin_id', 0);
+        if ($id <= 0) return 0;
+        $user = Db::first('SELECT `password`, `status` FROM `core_users` WHERE `id` = ?', [$id]);
+        $fingerprint = Session::get('amsva_admin_auth_fingerprint');
+        if ($user === null || (int) $user['status'] !== 1 || !is_string($fingerprint) || !hash_equals($fingerprint, hash('sha256', (string) $user['password']))) {
+            Session::forget('amsva_admin_id');
+            Session::forget('amsva_admin_auth_fingerprint');
+            return 0;
+        }
+        return $id;
     }
 
     public static function admin(): ?array
@@ -179,6 +189,7 @@ final class Auth
     public static function adminLogout(): void
     {
         Session::forget('amsva_admin_id');
+        Session::forget('amsva_admin_auth_fingerprint');
         Session::regenerate();
     }
 

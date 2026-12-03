@@ -101,6 +101,18 @@ final class Schema
         return $amsva_statements;
     }
 
+    /** Non-destructive upgrade for expiring password reset tokens. */
+    public static function passwordResetStatements(string $amsva_driver): array
+    {
+        $amsva_statements = [self::createTable($amsva_driver, 'customer_password_resets', self::definition()['customer_password_resets'])];
+        if ($amsva_driver === 'sqlite') {
+            foreach (self::indexStatements($amsva_driver) as $amsva_statement) {
+                if (str_contains($amsva_statement, ' ON `customer_password_resets` ')) $amsva_statements[] = $amsva_statement;
+            }
+        }
+        return $amsva_statements;
+    }
+
     /** Create social identity storage without altering existing accounts. */
     public static function socialStatements(string $amsva_driver): array
     {
