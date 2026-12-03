@@ -4,8 +4,6 @@
  *
  * @var string $amsva_base_url
  */
-$amsva_dev_reset_link = Session::get('amsva_dev_reset_link');
-Session::forget('amsva_dev_reset_link');
 ?>
 <section class="amsva-section amsva-auth">
     <div class="amsva-container">
@@ -32,12 +30,6 @@ Session::forget('amsva_dev_reset_link');
                     </p>
                 </div>
 
-                <?php if (is_string($amsva_dev_reset_link) && $amsva_dev_reset_link !== ''): ?>
-                    <div class="amsva-alert amsva-alert--info mt-3">
-                        <strong>Sandbox note:</strong> e-mail delivery is logged, not sent. Your reset link:
-                        <a href="<?= View::e($amsva_dev_reset_link) ?>"><?= View::e($amsva_dev_reset_link) ?></a>
-                    </div>
-                <?php endif; ?>
             </div>
         </div>
     </div>

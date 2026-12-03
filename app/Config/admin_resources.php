@@ -287,7 +287,7 @@ return [
         'fields'    => [
             'name'       => ['label' => 'Name', 'type' => 'text', 'rules' => 'required|max:191'],
             'email'      => ['label' => 'Email', 'type' => 'email', 'rules' => 'required|email'],
-            'password'   => ['label' => 'Password', 'type' => 'password', 'rules' => 'required|min:6', 'hint' => 'Leave blank to keep the current password when editing.'],
+            'password'   => ['label' => 'Password', 'type' => 'password', 'rules' => 'required|min:12|max:72', 'hint' => 'Leave blank to keep the current password when editing.'],
             'role_id'    => ['label' => 'Role', 'type' => 'select', 'options' => 'roles', 'rules' => 'required'],
             'status'     => ['label' => 'Status', 'type' => 'boolean', 'default' => 1],
             'api_token'  => ['label' => 'API Token', 'type' => 'text', 'hint' => 'Generated automatically when left blank.'],

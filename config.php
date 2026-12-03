@@ -120,6 +120,8 @@ return [
     |--------------------------------------------------------------------------
     */
     'security' => [
+        // Canonical HTTPS store URL used for password recovery (no trailing slash).
+        'public_base_url'  => '',
         'session_name'     => 'amsva_session',
         'session_lifetime' => 120,
         /* 'storage' keeps session files in storage/sessions (portable); '' uses the PHP default */

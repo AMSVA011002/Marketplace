@@ -570,7 +570,7 @@ class ShopController extends BaseController
                     'email'      => Request::string('email'),
                     'first_name' => Request::string('first_name'),
                     'last_name'  => Request::string('last_name'),
-                    'password'   => Request::string('password'),
+                    'password'   => Request::post('password'),
                     'phone'      => Request::string('phone'),
                     'is_subscribed' => Request::boolean('is_subscribed'),
                 ]);
@@ -747,12 +747,12 @@ class ShopController extends BaseController
             'first_name'            => 'required|max:100',
             'last_name'             => 'required|max:100',
             'email'                 => 'required|email',
-            'password'              => 'required|min:6|confirmed',
+            'password'              => 'required|min:12|max:72|confirmed',
             'password_confirmation' => 'required',
         ]);
 
-        if (! $amsva_validator->validate()->passes()) {
-            Session::put('amsva_old_register', $_POST);
+        if (! $amsva_validator->validate()->passes() || !Helper::validNewPassword(Request::post('password'))) {
+            Session::put('amsva_old_register', array_diff_key($_POST, array_flip(['password', 'password_confirmation', '_token'])));
             Flash::error($amsva_validator->firstError());
             $this->redirect('/customer/register');
         }
@@ -768,7 +768,7 @@ class ShopController extends BaseController
                 'is_subscribed' => Request::boolean('is_subscribed'),
             ]);
         } catch (Throwable $amsva_throwable) {
-            Session::put('amsva_old_register', $_POST);
+            Session::put('amsva_old_register', array_diff_key($_POST, array_flip(['password', 'password_confirmation', '_token'])));
             Flash::error($amsva_throwable->getMessage());
             $this->redirect('/customer/register');
         }
@@ -816,30 +816,35 @@ class ShopController extends BaseController
             $this->redirect('/customer/forgot-password');
         }
 
-        $amsva_token = Auth::createResetToken($amsva_email);
-
-        if ($amsva_token !== null) {
-            $amsva_link = Helper::url('/customer/reset-password/' . $amsva_token);
-
-            Mail::send($amsva_email, 'Reset your AMSVA Marketplace password', '<p>Use the link below to reset your password:</p><p><a href="' . $amsva_link . '">' . $amsva_link . '</a></p>');
-
-            // Sandbox convenience: surface the reset link so the flow is testable
-            // without a configured mail transport.
-            if (Config::get('mail.transport') === 'log') {
-                Session::put('amsva_dev_reset_link', $amsva_link);
+        // Log transport is not delivery: never issue or disclose recovery links in that mode.
+        $amsva_base = PasswordReset::publicBaseUrl();
+        if ($amsva_base !== null && Config::get('mail.transport') === 'mail' && function_exists('mail')) {
+            $amsva_token = null;
+            try {
+                $amsva_token = PasswordReset::issue($amsva_email);
+                if ($amsva_token !== null) {
+                    $amsva_link = $amsva_base . '/customer/reset-password/' . $amsva_token;
+                    if (!Mail::send($amsva_email, 'Reset your marketplace password', '<p>Use this link within 30 minutes to reset your password:</p><p><a href="' . View::e($amsva_link) . '">Reset password</a></p>')) {
+                        PasswordReset::revoke($amsva_token);
+                        error_log('Password recovery mail delivery failed.');
+                    }
+                }
+            } catch (Throwable $amsva_error) {
+                if (is_string($amsva_token)) {
+                    try { PasswordReset::revoke($amsva_token); } catch (Throwable $ignored) {}
+                }
+                error_log('Password recovery could not be initiated.');
             }
         }
 
-        Flash::success('If that e-mail exists, a password reset link has been sent.');
+        Flash::success('If recovery is available and that e-mail exists, a password reset link will be sent.');
         $this->redirect('/customer/forgot-password');
     }
 
     public function resetPassword(array $amsva_params = []): void
     {
         $amsva_token = (string) ($amsva_params['token'] ?? '');
-        $amsva_customer = Db::first('SELECT * FROM `customers` WHERE `token` = ? LIMIT 1', [$amsva_token]);
-
-        if ($amsva_customer === null) {
+        if (! PasswordReset::valid($amsva_token)) {
             Flash::error('This password reset link is no longer valid.');
             $this->redirect('/customer/forgot-password');
         }
@@ -853,32 +858,25 @@ class ShopController extends BaseController
     public function resetPasswordPost(array $amsva_params = []): void
     {
         $amsva_token = Request::string('token');
-        $amsva_customer = Db::first('SELECT * FROM `customers` WHERE `token` = ? LIMIT 1', [$amsva_token]);
-
-        if ($amsva_customer === null) {
+        if (! PasswordReset::valid($amsva_token)) {
             Flash::error('This password reset link is no longer valid.');
             $this->redirect('/customer/forgot-password');
         }
 
         $amsva_validator = new Validator(Request::all(), [
-            'password' => 'required|min:6|confirmed',
+            'password' => 'required|min:12|confirmed',
         ]);
 
-        if (! $amsva_validator->validate()->passes()) {
-            Flash::error($amsva_validator->firstError());
+        $amsva_password = Request::post('password');
+        if (! $amsva_validator->validate()->passes() || !is_string($amsva_password) || strlen($amsva_password) > 72 || str_contains($amsva_password, "\0")) {
+            Flash::error('Passwords must match and contain between 12 and 72 bytes.');
             $this->redirect('/customer/reset-password/' . $amsva_token);
         }
-
-        Db::update('customers', [
-            'password' => Helper::hash((string) Request::post('password')),
-            'token'    => Helper::token(40),
-            'updated_at' => Db::now(),
-        ], '`id` = ?', [(int) $amsva_customer['id']]);
-
-        Auth::customerLogin((int) $amsva_customer['id']);
-        Flash::success('Your password has been reset successfully.');
-
-        $this->redirect('/customer/account');
+        if (!PasswordReset::consume($amsva_token, $amsva_password)) {
+            $this->flashRedirect('error', 'This password reset link is no longer valid.', '/customer/forgot-password');
+        }
+        Flash::success('Your password has been reset. Please sign in.');
+        $this->redirect('/customer/login');
     }
 
     /* ===============================================================
@@ -962,12 +960,12 @@ class ShopController extends BaseController
             $amsva_recent_social = is_array($amsva_recent)
                 && (int) ($amsva_recent['customer_id'] ?? 0) === $amsva_customer_id
                 && time() - (int) ($amsva_recent['time'] ?? 0) <= 600;
-            if (($amsva_has_password && ! password_verify((string) Request::post('current_password'), (string) $amsva_customer['password']))
+            if (($amsva_has_password && ! Helper::verifyPassword((string) Request::post('current_password'), (string) $amsva_customer['password']))
                 || (! $amsva_has_password && ! $amsva_recent_social)) {
                 $this->flashRedirect('error', $amsva_has_password ? 'Your current password is incorrect.' : 'Sign out and sign in with your social account again before setting a password.', '/customer/account/profile');
             }
-            if (strlen($amsva_password) < 6 || strlen($amsva_password) > 72 || $amsva_password !== Request::post('new_password_confirmation')) {
-                $this->flashRedirect('error', 'Passwords must match and contain between 6 and 72 characters.', '/customer/account/profile');
+            if (!Helper::validNewPassword($amsva_password) || $amsva_password !== Request::post('new_password_confirmation')) {
+                $this->flashRedirect('error', 'Passwords must match and contain between 12 and 72 bytes.', '/customer/account/profile');
             }
             $amsva_update['password'] = Helper::hash($amsva_password);
             Session::forget('amsva_recent_social_auth');

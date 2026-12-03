@@ -1146,10 +1146,13 @@ class AdminController extends BaseController
         $amsva_new_password = (string) (Request::post('new_password') ?? '');
 
         if ($amsva_new_password !== '') {
-            if (! password_verify((string) Request::post('current_password'), (string) $amsva_user['password'])) {
+            if (! Helper::verifyPassword((string) Request::post('current_password'), (string) $amsva_user['password'])) {
                 $this->flashRedirect('error', 'Your current password is incorrect.', '/admin/user/account');
             }
 
+            if (!Helper::validNewPassword($amsva_new_password) || $amsva_new_password !== Request::post('new_password_confirmation')) {
+                $this->flashRedirect('error', 'Passwords must match and contain between 12 and 72 bytes.', '/admin/user/account');
+            }
             $amsva_update['password'] = Helper::hash($amsva_new_password);
         }
 

@@ -207,7 +207,7 @@ $amsva_country_selected = (string) ($amsva_billing['country'] ?? ($amsva_shippin
                                     <input type="hidden" name="create_account" value="1">
                                     <div class="col-md-6">
                                         <label class="form-amsva-label" for="amsvaCheckoutPassword">Password</label>
-                                        <input class="form-amsva-control" type="password" id="amsvaCheckoutPassword" name="password" minlength="6" autocomplete="new-password">
+                                        <input class="form-amsva-control" type="password" id="amsvaCheckoutPassword" name="password" minlength="12" maxlength="72" autocomplete="new-password">
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-amsva-label" for="amsvaCheckoutSubscribe">Newsletter</label>

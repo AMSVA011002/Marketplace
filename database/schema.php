@@ -81,6 +81,10 @@ return [
         ],
         'indexes' => ['email', 'customer_group_id'],
     ],
+    'customer_password_resets' => [
+        'columns' => ['id' => 'pk', 'customer_id' => 'int', 'token_hash' => 'string:64', 'expires_at' => 'int'],
+        'unique' => [['customer_id'], ['token_hash']],
+    ],
     'customer_social_identities' => [
         'columns' => ['id' => 'pk', 'customer_id' => 'int', 'provider' => 'string:20', 'subject_hash' => 'string:64', 'created_at' => 'datetime'],
         'indexes' => ['customer_id'],

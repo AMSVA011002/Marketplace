@@ -40,13 +40,13 @@ $amsva_value = static fn (string $amsva_key): string => View::e((string) ($amsva
                             <div class="col-md-6">
                                 <label class="form-amsva-label" for="amsvaRegPassword">Password <span class="text-danger">*</span></label>
                                 <div class="amsva-password">
-                                    <input class="form-amsva-control" type="password" id="amsvaRegPassword" name="password" minlength="6" required autocomplete="new-password">
+                                    <input class="form-amsva-control" type="password" id="amsvaRegPassword" name="password" minlength="12" maxlength="72" required autocomplete="new-password">
                                     <button type="button" class="amsva-password-toggle" data-amsva-password-toggle aria-label="Show password"><i class="bi bi-eye"></i></button>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-amsva-label" for="amsvaRegConfirm">Confirm Password <span class="text-danger">*</span></label>
-                                <input class="form-amsva-control" type="password" id="amsvaRegConfirm" name="password_confirmation" minlength="6" required autocomplete="new-password">
+                                <input class="form-amsva-control" type="password" id="amsvaRegConfirm" name="password_confirmation" minlength="12" maxlength="72" required autocomplete="new-password">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-amsva-label" for="amsvaRegGender">Gender</label>

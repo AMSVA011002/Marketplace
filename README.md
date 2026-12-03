@@ -114,7 +114,7 @@ storage/                  config/, database/, uploads/, logs/, cache/, sessions/
 ```
 
 Every request flows `index.php → Router → Controller → Domain class (Catalog/Cart/Orders) → Db → View`.
-All output is escaped with `View::e()`; every POST is CSRF-protected (`_token` field or `X-CSRF-TOKEN` header); passwords use `password_hash()`; sessions use HttpOnly + SameSite=Lax cookies with strict mode.
+The application uses server-side output escaping in many views, POST CSRF tokens (`_token` field or `X-CSRF-TOKEN` header), password hashing, and HttpOnly + SameSite=Lax session cookies with strict mode. These do not establish complete security coverage; see [SECURITY_DETAILS.md](SECURITY_DETAILS.md) for implemented controls, limitations, and deployment requirements.
 
 ## Configuration (`config.php`)
 
@@ -136,50 +136,77 @@ To display store contact details in the footer, set `store.contact.address`, `st
 
 ## Deployment to a host
 
+### Protecting server-side source
+
+A visitor can always inspect the HTML, CSS, JavaScript and images delivered to their browser, and a hosting administrator with filesystem access can read server-side PHP. Minification or obfuscation cannot prevent reverse engineering, and a public Git repository is itself accessible to anyone. Do not put secrets or proprietary decisions in browser-side code. Keep this repository private if source confidentiality is important.
+
+**Preferred deployment: set the web server document root to `<project>/public`**, not the project root. The PHP entry points in `public/` load the rest of the application from its parent, which must not be web-accessible. The tracked relative symlinks `public/assets` → `../assets` and `public/storage/uploads` → `../../storage/uploads` expose only public assets and legacy images while preserving the paths used by catalog uploads. Deploy using a method that preserves symlinks, and make sure the server can follow these links. Never place secrets, backups or scripts in those public asset directories. Keep the project directory and symlinks writable only by trusted deployers; the PHP user needs write access only to the required runtime storage and catalog-image directories.
+
 ### Apache
-`.htaccess` is included: it blocks `app/`, `database/`, `views/`, `tests/`, `tools/`, `config.php`, `storage/{config,database,logs,sessions,cache}` and (once installed) `install.php`, serves real files directly, rewrites everything else to `index.php`, and adds basic security headers. `storage/{config,database,logs,sessions,cache}/.htaccess` deny direct access independently of the root rules.
 
-Checklist:
+1. Upload the project **outside** the public document root, preserving `public/.htaccess`, symlinks and the private `storage/*/.htaccess` files. Set the site's document root to the project's `public/` directory. Do not copy existing development database, sessions, logs, installed marker or private settings into a fresh installation.
+2. Enable PHP 8.1+, `mod_rewrite`, and `.htaccess` overrides for rewrite and `DirectoryIndex` (`AllowOverride` with `FileInfo` and `Indexes`, or `All`). Allow `FollowSymLinks` for the public links. Disable directory listing in the virtual host and deny access to the parent project from all other virtual hosts and aliases. Never enable PHP execution in asset/upload locations; the included rewrite rules also reject non-static extensions, but only when overrides are active. Confirm PHP is correctly executed, not served as source. Shared hosts that cannot set a document root, preserve symlinks or allow these rules need equivalent host-level configuration; otherwise do not deploy sensitive data there.
+3. Make `storage/` and `assets/img/products`, `assets/img/categories`, `assets/img/brands` writable by the PHP user with least-privilege ownership and permissions. Do not make project code or symlinks writable by the web process.
+4. Visit `/install.php` to install. The installer refuses reinstallation by default after installation; remove `public/install.php` after setup or block it in the host, and keep `app.allow_reinstall` false. Keep `app.debug` false. Configure HTTPS and the other controls in [SECURITY_DETAILS.md](SECURITY_DETAILS.md).
+5. Before adding real credentials or data, verify public CSS/images still load and direct requests for `/app/Core/Auth.php`, `/config.php`, `/.git/HEAD`, `/storage/config/settings.php`, `/README.md`, and `/tests/security.test.php` are 403 or 404, never source or a download. Check that arbitrary files and executable scripts in the public asset directories cannot be retrieved or run. `node tests/source-protection-http.test.js <disposable-installed-site-url>` provides a non-destructive external smoke test. The smoke test alone cannot prove that a non-existent file would be blocked. On a disposable host, also create harmless canary files (including a `.php` script with a unique marker) in each writable public upload directory and verify they cannot be read or executed; remove the canaries afterwards. Test the actual virtual host and reverse proxy; a local application test cannot verify web-server rules.
 
-1. Upload the repository **including hidden `.htaccess` files** into the hosting document root. Do not upload an existing `storage/installed`, `storage/config/settings.php`, SQLite database, logs or sessions when installing a new site.
-2. Enable Apache `mod_rewrite` and `.htaccess` overrides (`AllowOverride` must permit rewrite and directory-index directives). Configure the host to disable directory listing and permit PHP 8.1+.
-3. Make `storage/` and its subdirectories, plus `assets/img/products`, `assets/img/categories` and `assets/img/brands`, writable by the PHP user. Use appropriate ownership and group permissions; do not make them world-writable.
-4. Visit the site or `/install.php`, enter the settings and administrator credentials, then click **Install now**.
-5. Check that `/storage/config/settings.php` and `/storage/database/` cannot be accessed over HTTP. Verify `app.debug` remains `false` and optionally delete `install.php`.
+The root `.htaccess` remains as a compatibility defense for existing project-root hosts, but it is weaker than a separate public document root and depends on Apache honoring overrides. Remove Git metadata, development tests, documentation, backups and deployment artifacts from publicly reachable paths regardless of rewrite rules.
 
-Configure PHP `upload_max_filesize` to at least `2M`, `post_max_size` above `40M`, and `max_file_uploads` to at least `20` to permit twenty images per product. The application rejects each image at or above 2 MiB and rejects totals over 20. PHP/web-server limits can reject or truncate a request before the application receives it; account for multipart overhead and set the web-server body limit accordingly. This project's `.htaccess` avoids `php_value` and `Options` directives because some shared hosts reject them with HTTP 500.
+Configure PHP `upload_max_filesize` to at least `2M`, `post_max_size` above `40M`, and `max_file_uploads` to at least `20` to permit twenty images per product. The application rejects each image at or above 2 MiB and rejects totals over 20. PHP/web-server limits can reject or truncate a request before the application receives it; account for multipart overhead and set the web-server body limit accordingly.
 
 ### nginx
+
+Example for a site at the host root. Replace the root and PHP-FPM socket; do not expose the project parent in another server or alias. nginx must be able to follow the two public symlinks. Apply TLS, host validation and other production controls separately.
+
 ```nginx
 server {
-    root  /var/www/marketplace;
+    root /var/www/marketplace/public;
     index index.php;
+    autoindex off;
 
-    # never serve sources or private storage
-    location ~ ^/(app|database|views|tests|tools|config\.php)(/|$) { return 403; }
-    location ~ ^/storage/(config|database|logs|sessions|cache)(/|$) { return 403; }
-
-    # Serve catalog uploads strictly as static images, never as scripts.
-    location ~* ^/assets/img/(products|categories|brands)/.*\.(jpg|jpeg|png|gif|webp)$ { try_files $uri =404; }
-    location ~ ^/assets/img/(products|categories|brands)/ { return 403; }
-
-    location / { try_files $uri $uri/ /index.php?$query_string; }
-
-    location ~ \.php$ {
+    # Deny hidden files before matching static asset locations.
+    location ~ (^|/)\. { return 404; }
+    location = /index.php {
         include fastcgi_params;
-        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
-        fastcgi_pass unix:/run/php/php8.3-fpm.sock;   # adjust
+        fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
     }
+    # Remove or block this location after installation.
+    location = /install.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root/install.php;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+    }
+    # No generic PHP handler: only the two exact entry points execute PHP.
+    # Catalog image uploads are raster only; legacy seeded SVGs stay available.
+    location ~* ^/assets/img/(products|categories|brands)/.+\.(jpg|jpeg|png|gif|webp)$ {
+        try_files $uri =404;
+        add_header X-Content-Type-Options nosniff always;
+    }
+    location ~* ^/assets/img/(products|categories|brands)(/|$) { return 404; }
+    location ~* ^/storage/uploads/.+\.(jpg|jpeg|png|gif|webp|svg)$ {
+        try_files $uri =404;
+        add_header X-Content-Type-Options nosniff always;
+    }
+    location ~* ^/storage/uploads(/|$) { return 404; }
+    location ~* ^/assets/.+\.(css|js|jpg|jpeg|png|gif|webp|svg|ico|woff|woff2)$ {
+        try_files $uri =404;
+        add_header X-Content-Type-Options nosniff always;
+    }
+    location ~* ^/assets(/|$) { return 404; }
+    location / { rewrite ^ /index.php last; }
 }
 ```
 
+After changing configuration, validate nginx syntax and externally verify the paths above on the real host. This snippet is not tested in nginx in the sandbox; PHP, rewrites, symlinks, MIME types and access controls need host-side testing.
+
 ### URL rewriting is required
 
-The generated links use pretty URLs. Apache must allow the supplied rewrite rules, or nginx must use the equivalent `try_files` configuration above. Although `Request::path()` accepts individual `/index.php?_route_=/...` requests, the site does not generate all links in that format and cannot be reliably hosted without rewriting.
+The generated links use pretty URLs. Apache must allow the supplied rewrite rules, or nginx must use the equivalent rewrite configuration above. Although `Request::path()` accepts individual `/index.php?_route_=/...` requests, the site does not generate all links in that format and cannot be reliably hosted without rewriting.
 
 ### Troubleshooting hosting
 
-* **HTTP 500 before the installer appears:** select PHP 8.1 or newer, check the hosting PHP/Apache error log, and ensure the host permits the directives in `.htaccess`. Verify the document root points to the uploaded project folder and that hidden files were uploaded.
+* **HTTP 500 before the installer appears:** select PHP 8.1 or newer, check the hosting PHP/Apache error log, and ensure the host permits the directives in `.htaccess`. Verify the document root points to the uploaded project’s `public/` directory and that hidden files were uploaded.
 * **Installer reports a PHP extension or storage problem:** enable PDO, PDO SQLite or PDO MySQL, JSON, Filter, Ctype and Session in the hosting PHP settings. Ensure the PHP user can write every directory under `storage/`; the installer reports unwritable paths. Enable cookies for the setup session.
 * **Database connection failed:** create a new empty MySQL/MariaDB database and user first, grant that user access, and use the host, port, database name and credentials provided by the host. The SQLite option does not require a database server. SQL Server is not supported.
 * **Installation fails while creating tables or loading data:** check the private PHP error log for an `AMSVA installer` entry. An interrupted installation may leave partial tables; use a new empty database before retrying. Never drop an existing store's tables without a backup.
@@ -199,7 +226,7 @@ and every response was scanned for PHP warnings/notices/deprecations:
 * Installer: fresh install → marker written → locked; reset blocked; seeder does not duplicate.
 * Storefront GET sweep (home, category with filters/sort/pagination/mode, search, product pages incl. configurable, cart, compare, CMS, contact, auth, account pages, 404s) → 200/302/403/404 as expected, zero PHP errors.
 * AJAX: add to cart (simple + configurable variant, out-of-stock rejection), cart update/remove, coupon apply, shipping estimate, wishlist/compare, newsletter, checkout steps (address → shipping → payment → place) → JSON contracts.
-* Full customer journeys: guest checkout, registered checkout (order placed, success page, account order view, admin order view, order e-mail logged), registration, password reset via token.
+* Full customer journeys: guest checkout, registered checkout (order placed, success page, account order view, admin order view, order e-mail logged), registration, password reset via token (recovery now requires HTTPS and real mail delivery; see SECURITY_DETAILS.md).
 * Admin: login, dashboard, every grid page with search/status/type filters and pagination, product create/edit/delete, category create/delete, attribute family CRUD, order status/comment/cancel, invoice/shipment/refund creation, cart-rule toggle, account update, CSV exports (RFC-4180 output, no PHP 8.4 `fputcsv` deprecation).
 
 ## Security notes

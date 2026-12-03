@@ -12,7 +12,7 @@ final class SocialAuthController extends BaseController
         if ($link) {
             $customer = Auth::customer();
             $password = Request::post('password');
-            if ($customer === null || (int) $customer['status'] !== 1 || !is_string($password) || !password_verify($password, (string) $customer['password'])) {
+            if ($customer === null || (int) $customer['status'] !== 1 || !is_string($password) || !Helper::verifyPassword($password, (string) $customer['password'])) {
                 $this->flashRedirect('error', 'Enter your account password to connect a sign-in method.', '/customer/account');
             }
         }
@@ -83,7 +83,7 @@ final class SocialAuthController extends BaseController
         $provider = (string) ($params['provider'] ?? '');
         $customer = Auth::customer();
         $password = Request::post('password');
-        if (!isset(SocialAuth::PROVIDERS[$provider]) || $customer === null || (int) $customer['status'] !== 1 || !is_string($password) || !password_verify($password, (string) $customer['password'])) $this->flashRedirect('error', 'Enter your account password to disconnect a sign-in method.', '/customer/account');
+        if (!isset(SocialAuth::PROVIDERS[$provider]) || $customer === null || (int) $customer['status'] !== 1 || !is_string($password) || !Helper::verifyPassword($password, (string) $customer['password'])) $this->flashRedirect('error', 'Enter your account password to disconnect a sign-in method.', '/customer/account');
         try {
             SocialAuth::ensureSchema();
             Db::statement('DELETE FROM `customer_social_identities` WHERE `provider` = ? AND `customer_id` = ?', [$provider, Auth::customerId()]);

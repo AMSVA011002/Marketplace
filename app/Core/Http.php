@@ -226,7 +226,8 @@ final class Session
             'httponly' => true,
             // Social sign-in requires HTTPS; never transmit its session cookie over HTTP.
             'secure'   => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-                || (class_exists('SocialAuth', false) && SocialAuth::baseUrl() !== null),
+                || (class_exists('SocialAuth', false) && SocialAuth::baseUrl() !== null)
+                || (class_exists('PasswordReset', false) && PasswordReset::publicBaseUrl() !== null),
             'samesite' => 'Lax',
         ]);
 
