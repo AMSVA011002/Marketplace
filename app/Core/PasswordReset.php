@@ -18,46 +18,72 @@ final class PasswordReset
 
     public static function ensureSchema(): void
     {
-        foreach (Schema::passwordResetStatements(Db::driver()) as $statement) Db::unprepared($statement);
+        Schema::ensureSecurityTable('customer_password_resets');
+    }
+
+    /** The public selector is not a secret. The 32 random bytes are the secret. */
+    private static function customerId(string $token): int
+    {
+        if (!preg_match('/\A([1-9][0-9]{0,18})-[a-f0-9]{64}\z/', $token, $m)) return 0;
+        $id = (int) $m[1];
+        return $id > 0 && (string) $id === $m[1] ? $id : 0;
+    }
+
+    /** Bind the stored hash to the email and password hash at issuance. */
+    private static function digest(string $token, array $customer): string
+    {
+        return hash('sha256', $token . "\0" . (string) ($customer['email'] ?? '') . "\0" . (string) ($customer['password'] ?? ''));
     }
 
     public static function issue(string $email): ?string
     {
-        $customer = Db::first('SELECT `id` FROM `customers` WHERE `email` = ? AND `status` = 1 LIMIT 1', [strtolower(trim($email))]);
-        if ($customer === null) return null;
         self::ensureSchema();
-        $token = bin2hex(random_bytes(32));
-        Db::transaction(static function () use ($customer, $token): void {
+        return Db::transaction(static function () use ($email): ?string {
+            // Serialize with profile changes on MySQL. SQLite write conflicts
+            // abort safely instead of issuing a token for stale credentials.
+            $lock = Db::driver() === 'mysql' ? ' FOR UPDATE' : '';
+            $customer = Db::first('SELECT `id`, `email`, `password` FROM `customers` WHERE `email` = ? AND `status` = 1 LIMIT 1' . $lock, [strtolower(trim($email))]);
+            if ($customer === null) return null;
+            $token = (int) $customer['id'] . '-' . bin2hex(random_bytes(32));
             Db::delete('customer_password_resets', '`customer_id` = ?', [(int) $customer['id']]);
-            Db::insert('customer_password_resets', ['customer_id' => (int) $customer['id'], 'token_hash' => hash('sha256', $token), 'expires_at' => time() + 1800]);
+            Db::insert('customer_password_resets', ['customer_id' => (int) $customer['id'], 'token_hash' => self::digest($token, $customer), 'expires_at' => time() + 1800]);
+            return $token;
         });
-        return $token;
+    }
+
+    private static function match(string $token): ?array
+    {
+        $id = self::customerId($token);
+        if ($id === 0) return null;
+        $row = Db::first('SELECT r.`token_hash`, c.`id`, c.`email`, c.`password` FROM `customer_password_resets` r JOIN `customers` c ON c.`id` = r.`customer_id` WHERE r.`customer_id` = ? AND r.`expires_at` > ? AND c.`status` = 1', [$id, time()]);
+        return $row !== null && is_string($row['token_hash']) && hash_equals($row['token_hash'], self::digest($token, $row)) ? $row : null;
     }
 
     public static function revoke(string $token): void
     {
-        if (preg_match('/\A[a-f0-9]{64}\z/', $token)) {
-            Db::delete('customer_password_resets', '`token_hash` = ?', [hash('sha256', $token)]);
-        }
+        $row = self::match($token);
+        if ($row !== null) Db::delete('customer_password_resets', '`customer_id` = ? AND `token_hash` = ?', [(int) $row['id'], $row['token_hash']]);
     }
 
     public static function valid(string $token): bool
     {
-        if (!preg_match('/\A[a-f0-9]{64}\z/', $token)) return false;
+        if (self::customerId($token) === 0) return false;
         self::ensureSchema();
-        return Db::first('SELECT r.`id` FROM `customer_password_resets` r JOIN `customers` c ON c.`id` = r.`customer_id` WHERE r.`token_hash` = ? AND r.`expires_at` > ? AND c.`status` = 1', [hash('sha256', $token), time()]) !== null;
+        return self::match($token) !== null;
     }
 
-    /** Atomic deletion makes concurrent redemption and replay fail. */
+    /** Atomic delete and conditional credential update prevent replay and stale account state. */
     public static function consume(string $token, string $password): bool
     {
-        if (!preg_match('/\A[a-f0-9]{64}\z/', $token) || strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\0")) return false;
+        if (self::customerId($token) === 0 || !Helper::validNewPassword($password)) return false;
         self::ensureSchema();
-        $hash = hash('sha256', $token);
-        return Db::transaction(static function () use ($hash, $password): bool {
-            $row = Db::first('SELECT r.`customer_id` FROM `customer_password_resets` r JOIN `customers` c ON c.`id` = r.`customer_id` WHERE r.`token_hash` = ? AND r.`expires_at` > ? AND c.`status` = 1', [$hash, time()]);
-            if ($row === null || Db::delete('customer_password_resets', '`token_hash` = ? AND `expires_at` > ?', [$hash, time()]) !== 1) return false;
-            if (Db::update('customers', ['password' => Helper::hash($password), 'updated_at' => Db::now()], '`id` = ? AND `status` = 1', [(int) $row['customer_id']]) !== 1) throw new RuntimeException('Customer unavailable');
+        return Db::transaction(static function () use ($token, $password): bool {
+            $row = self::match($token);
+            if ($row === null || Db::delete('customer_password_resets', '`customer_id` = ? AND `token_hash` = ? AND `expires_at` > ?', [(int) $row['id'], $row['token_hash'], time()]) !== 1) return false;
+            $where = Db::driver() === 'mysql'
+                ? '`id` = ? AND `status` = 1 AND BINARY COALESCE(`email`, \'\') = BINARY ? AND BINARY COALESCE(`password`, \'\') = BINARY ?'
+                : '`id` = ? AND `status` = 1 AND COALESCE(`email`, \'\') = ? AND COALESCE(`password`, \'\') = ?';
+            if (Db::update('customers', ['password' => Helper::hash($password), 'updated_at' => Db::now()], $where, [(int) $row['id'], (string) ($row['email'] ?? ''), (string) ($row['password'] ?? '')]) !== 1) throw new RuntimeException('Customer credentials changed');
             return true;
         });
     }

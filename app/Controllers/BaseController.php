@@ -21,16 +21,9 @@ class BaseController
         exit;
     }
 
-    /** Redirect back to the referring page (or a fallback). */
+    /** Do not redirect to an untrusted Referer; use the local fallback. */
     protected function back(string $amsva_fallback = '/'): never
     {
-        $amsva_referer = (string) ($_SERVER['HTTP_REFERER'] ?? '');
-
-        if ($amsva_referer !== '' && str_contains($amsva_referer, $_SERVER['HTTP_HOST'] ?? '')) {
-            header('Location: ' . $amsva_referer, true, 302);
-            exit;
-        }
-
         $this->redirect($amsva_fallback);
     }
 

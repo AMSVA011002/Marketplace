@@ -2,7 +2,7 @@
 
 A Bagisto-style eCommerce application — storefront **and** admin panel — rebuilt from
 <https://github.com/bagisto/bagisto> using **only HTML, CSS, JavaScript, PHP and Bootstrap**.
-No Laravel, no Composer packages, no build step: upload the folder to any PHP host and run the
+No Laravel, no Composer packages, no build step: deploy to a compatible PHP host and run the
 installer.
 
 * **Frontend:** Bootstrap 5.3.9 + Bootstrap Icons 1.13.2 (vendored in `assets/vendor/`), Poppins / DM Serif Display (shop), Inter (admin). Charts are hand-drawn on `<canvas>`.
@@ -46,7 +46,7 @@ The application supports SQLite and MySQL / MariaDB through PDO; **Microsoft SQL
 
 Settings are stored in `storage/config/settings.php`, not in the tracked `config.php`. The file contains database credentials: do not commit, share or publish it. The installer generates a unique application key. Apache deny rules are supplied; nginx users must apply the private-storage rules below. Ensure the web server cannot serve private storage, restrict filesystem access and back up the file securely with the database. Installation does not modify existing installations.
 
-**Demo data is installed:** it contains sample customers with known passwords, products, orders, promotions, shipping and tax defaults. Remove or change all sample accounts and review these values before production. Mail defaults to logging; select PHP `mail()` only if your host is configured for delivery. No SMTP integration is provided.
+**Demo data is installed:** fresh installations create disabled sample customers with random passwords, plus sample products, orders, promotions, shipping and tax defaults. Existing installations are not automatically changed and may still contain active customers with the old known demo password. Inventory and remove demo data safely and review all defaults before production. Mail defaults to logging; select PHP `mail()` only if your host is configured for delivery. No SMTP integration is provided.
 
 ### Command-line installation
 
@@ -68,8 +68,9 @@ The marker `storage/installed` locks the browser installer. A destructive CLI re
 | Role | E-mail | Password |
 |---|---|---|
 | Admin | Set during installation | Set during installation |
-| Customer | `nimal@example.com` | `customer123` |
-| Customer | `sarah@example.com` | `customer123` |
+| Sample customers | Demo addresses | Disabled with random passwords on fresh installs |
+
+**Existing installs:** old sample customers may still be active with the known password `customer123`; inspect and disable/remove demo accounts explicitly after a backup. Do not blindly disable accounts belonging to real customers.
 
 Seeded: 6 root categories (Electronics, Fashion, Home & Living, Books, Sports & Fitness, Beauty & Health) with sub-categories, 28 products incl. two configurables (iPhone 15 Pro with colour/storage variants, Nike Air Max 270 with colour/size variants), attribute families, tax categories/rates (8.25 %), flat-rate shipping ($10) and free shipping over $200, cart price rules (coupon **`WELCOME10`** = 10 % off orders ≥ $50, automatic free shipping), a catalog rule (Audio −5 %), CMS pages/blocks, 5 customers, ~26 historical orders spread over the last 60 days (so the dashboard charts have data), reviews, inventory source, locales, currencies, exchange rates, roles, e-mail templates.
 
@@ -127,7 +128,7 @@ The installer collects the main deployment settings. Remaining advanced defaults
 | `store.*` | base currency, default locale/channel, weight unit; optional `store.contact.address`, `store.contact.phone` and `store.contact.email` for the footer |
 | `catalog.*` | products per page, per-page options, default sort, search min length, guest checkout, review login/approval (catalog uploads enforce their own strict 2 MiB limit) |
 | `shipping.*` | flat-rate carrier (price, per-order/per-unit), free-shipping threshold (a cart rule may override) |
-| `payments.*` | methods offered at checkout: Cash On Delivery, Money Transfer, PayPal Standard, Stripe (sandbox/offline modes — no external SDKs) |
+| `payments.*` | Cash On Delivery and Money Transfer (offline only); PayPal and Stripe placeholders are blocked pending a real verified integration |
 | `mail.*` | `transport: log` (append to `storage/logs/mail.log`) or `mail` (PHP `mail()`), from-address |
 | `security.*` | session name/path/lifetime, CSRF header name, bcrypt cost |
 | `paths.*` | root, storage, uploads, public asset path |
@@ -153,6 +154,8 @@ A visitor can always inspect the HTML, CSS, JavaScript and images delivered to t
 The root `.htaccess` remains as a compatibility defense for existing project-root hosts, but it is weaker than a separate public document root and depends on Apache honoring overrides. Remove Git metadata, development tests, documentation, backups and deployment artifacts from publicly reachable paths regardless of rewrite rules.
 
 Configure PHP `upload_max_filesize` to at least `2M`, `post_max_size` above `40M`, and `max_file_uploads` to at least `20` to permit twenty images per product. The application rejects each image at or above 2 MiB and rejects totals over 20. PHP/web-server limits can reject or truncate a request before the application receives it; account for multipart overhead and set the web-server body limit accordingly.
+
+For a practical MySQL/cPanel checklist, including schema upgrades, reduced runtime privileges and host-side tests, see [CPANEL_DEPLOYMENT.md](CPANEL_DEPLOYMENT.md). These steps do not establish production readiness.
 
 ### nginx
 
@@ -202,7 +205,7 @@ After changing configuration, validate nginx syntax and externally verify the pa
 
 ### URL rewriting is required
 
-The generated links use pretty URLs. Apache must allow the supplied rewrite rules, or nginx must use the equivalent rewrite configuration above. Although `Request::path()` accepts individual `/index.php?_route_=/...` requests, the site does not generate all links in that format and cannot be reliably hosted without rewriting.
+The generated links use pretty URLs. Apache must allow the supplied rewrite rules, or nginx must use the equivalent rewrite configuration above. The `_route_` query parameter does not select a route; direct `/index.php?_route_=` fallback is no longer supported. Do not trust client-supplied rewrite headers.
 
 ### Troubleshooting hosting
 
@@ -231,9 +234,11 @@ and every response was scanned for PHP warnings/notices/deprecations:
 
 ## Security notes
 
-* Remove or change the demo customer accounts and review demo data before using the store in production. The administrator password is chosen during setup.
+* Remove or disable demo customer accounts and review demo data before using the store in production; existing installations may retain known demo credentials. The administrator password is chosen during setup.
 * Keep `app.debug` = `false` in production; errors are logged to the PHP error log and a generic page is shown.
 * `install.php` is locked by the `storage/installed` marker (and forbidden by `.htaccess`); delete it for extra safety.
+* Guest order confirmations are available only to the ordering session; registered customers can view their own orders. Password or email changes invalidate customer sessions and pending recovery links. Email addresses are not yet verified.
+* PayPal and Stripe checkout placeholders are disabled even if configured; only enabled offline payment methods can be used. Manual admin payment records are not proof of a provider capture.
 * New catalog uploads accept JPEG/PNG/GIF/WEBP only, verify image contents and must be strictly smaller than 2 MiB. They are stored under `assets/img` and must be served as static images only, with no script execution. Existing legacy images continue to resolve from `storage/uploads`.
 * Sessions are stored server-side in `storage/sessions` (strict mode, HttpOnly, SameSite=Lax).
 

@@ -294,8 +294,9 @@ final class Seed
 
             $amsva_customer_id = Db::insert('customers', [
                 'email' => $amsva_email, 'first_name' => $amsva_first, 'last_name' => $amsva_last,
-                'password' => Helper::hash('customer123'), 'phone' => $amsva_phone, 'gender' => $amsva_gender,
-                'customer_group_id' => $amsva_general_id, 'status' => 1, 'is_verified' => 1,
+                // Demo identities are never usable as login accounts in fresh installs.
+                'password' => Helper::hash(bin2hex(random_bytes(32))), 'phone' => $amsva_phone, 'gender' => $amsva_gender,
+                'customer_group_id' => $amsva_general_id, 'status' => 0, 'is_verified' => 0,
                 'token' => Helper::token(40), 'subscribed_to_news_letter' => $amsva_index % 2,
                 'created_at' => Db::now(), 'updated_at' => Db::now(),
             ]);

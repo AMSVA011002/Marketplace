@@ -37,10 +37,10 @@ final class Auth
     {
         $id = (int) Session::get('amsva_customer_id', 0);
         if ($id <= 0) return 0;
-        $customer = Db::first('SELECT `password`, `status` FROM `customers` WHERE `id` = ?', [$id]);
+        $customer = Db::first('SELECT `email`, `password`, `status` FROM `customers` WHERE `id` = ?', [$id]);
         $fingerprint = Session::get('amsva_customer_auth_fingerprint');
         if ($customer === null || (int) $customer['status'] !== 1 || !is_string($fingerprint)
-            || !hash_equals($fingerprint, hash('sha256', (string) ($customer['password'] ?? '')))) {
+            || !hash_equals($fingerprint, hash('sha256', (string) ($customer['email'] ?? '') . "\0" . (string) ($customer['password'] ?? '')))) {
             Session::forget('amsva_customer_id');
             Session::forget('amsva_customer_auth_fingerprint');
             Session::forget('amsva_recent_social_auth');
@@ -70,11 +70,11 @@ final class Auth
 
     public static function customerLogin(int $amsva_id): void
     {
-        $customer = Db::first('SELECT `password`, `status` FROM `customers` WHERE `id` = ?', [$amsva_id]);
+        $customer = Db::first('SELECT `email`, `password`, `status` FROM `customers` WHERE `id` = ?', [$amsva_id]);
         if ($customer === null || (int) $customer['status'] !== 1) throw new RuntimeException('Inactive customer');
         Session::regenerate();
         Session::put('amsva_customer_id', $amsva_id);
-        Session::put('amsva_customer_auth_fingerprint', hash('sha256', (string) ($customer['password'] ?? '')));
+        Session::put('amsva_customer_auth_fingerprint', hash('sha256', (string) ($customer['email'] ?? '') . "\0" . (string) ($customer['password'] ?? '')));
         Session::forget('amsva_recent_social_auth');
     }
 
@@ -83,6 +83,7 @@ final class Auth
         Session::forget('amsva_customer_id');
         Session::forget('amsva_customer_auth_fingerprint');
         Session::forget('amsva_recent_social_auth');
+        Session::forget('amsva_guest_confirmations');
         Session::regenerate();
     }
 

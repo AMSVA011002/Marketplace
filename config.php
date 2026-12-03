@@ -100,8 +100,8 @@ return [
     'payments' => [
         'cod'      => ['title' => 'Cash On Delivery', 'enabled' => true, 'description' => 'Pay with cash upon delivery.'],
         'transfer' => ['title' => 'Money Transfer',   'enabled' => true, 'description' => 'Transfer the amount to our bank account.'],
-        'paypal'   => ['title' => 'PayPal Standard',  'enabled' => true, 'description' => 'Redirected to PayPal to complete the payment (sandbox).'],
-        'stripe'   => ['title' => 'Stripe',           'enabled' => true, 'description' => 'Pay securely with your credit card (sandbox).'],
+        'paypal'   => ['title' => 'PayPal Standard',  'enabled' => false, 'description' => 'Redirected to PayPal to complete the payment (sandbox).'],
+        'stripe'   => ['title' => 'Stripe',           'enabled' => false, 'description' => 'Pay securely with your credit card (sandbox).'],
     ],
 
     /*
@@ -122,6 +122,7 @@ return [
     'security' => [
         // Canonical HTTPS store URL used for password recovery (no trailing slash).
         'public_base_url'  => '',
+        'trust_rewrite_header' => false, // Only behind a trusted proxy that replaces this header.
         'session_name'     => 'amsva_session',
         'session_lifetime' => 120,
         /* 'storage' keeps session files in storage/sessions (portable); '' uses the PHP default */

@@ -8,6 +8,7 @@ require __DIR__ . '/../app/Core/SocialAuth.php';
 function social_expect(bool $value, string $message): void { if (!$value) throw new RuntimeException($message); }
 Config::configure(['db' => ['driver' => 'sqlite', 'sqlite' => ':memory:']]);
 foreach (Schema::statements('sqlite') as $statement) Db::unprepared($statement);
+foreach (Schema::indexStatements('sqlite') as $statement) Db::unprepared($statement);
 SocialAuth::ensureSchema(); SocialAuth::ensureSchema();
 Db::insert('customer_social_identities', ['customer_id' => 1, 'provider' => 'google', 'subject_hash' => hash('sha256', 'subA')]);
 try { Db::insert('customer_social_identities', ['customer_id' => 2, 'provider' => 'google', 'subject_hash' => hash('sha256', 'subA')]); throw new Exception('Provider subject linked twice'); } catch (PDOException $e) {}

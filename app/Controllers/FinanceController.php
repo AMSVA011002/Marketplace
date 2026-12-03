@@ -223,10 +223,7 @@ final class FinanceController extends BaseController
         $amsva_output = fopen('php://output', 'w');
         fputcsv($amsva_output, ['ID', 'Date', 'Type', 'Currency', 'Amount', 'Reversal of', 'Description', 'Counterparty', 'Reference', 'Recorded by'], ',', '"', '');
         foreach ($amsva_rows as $amsva_row) {
-            $amsva_safe = static function (mixed $amsva_value): string {
-                $amsva_text = (string) $amsva_value;
-                return preg_match('/\A[\s]*[=+@\-\t\r]/', $amsva_text) ? "'" . $amsva_text : $amsva_text;
-            };
+            $amsva_safe = static fn (mixed $amsva_value): mixed => Helper::csvSafeCell($amsva_value);
             fputcsv($amsva_output, [$amsva_row['id'], $amsva_row['entry_date'], $amsva_row['kind'], $amsva_row['currency'], $amsva_row['amount'], $amsva_row['reversal_of'], $amsva_safe($amsva_row['description']), $amsva_safe($amsva_row['counterparty']), $amsva_safe($amsva_row['reference']), $amsva_safe($amsva_row['author'])], ',', '"', '');
         }
         fclose($amsva_output);

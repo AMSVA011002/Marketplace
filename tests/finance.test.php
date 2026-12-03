@@ -44,4 +44,24 @@ $amsva_item = Db::insert('order_items', ['order_id' => $amsva_partial_order, 'na
 Orders::createInvoice($amsva_partial_order, [$amsva_item => 1]);
 Orders::createInvoice($amsva_partial_order, [$amsva_item => 1]);
 amsva_expect((float) Db::value('SELECT SUM(`shipping_amount`) FROM `order_invoices` WHERE `order_id` = ?', [$amsva_partial_order]) === 10.0, 'Partial invoices must not double-count shipping');
+amsva_expect(Orders::createInvoice($amsva_partial_order, [$amsva_item => 1]) === null, 'Cannot invoice the same units twice');
+$rollbackOrder = Db::insert('orders', ['status' => 'pending']);
+$rollbackItem = Db::insert('order_items', ['order_id' => $rollbackOrder, 'name' => 'Rollback', 'sku' => 'ROLL', 'qty' => 1, 'price' => 20, 'total' => 20]);
+Db::unprepared("CREATE TRIGGER reject_invoice_item BEFORE INSERT ON invoice_items BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+try { Orders::createInvoice($rollbackOrder, [$rollbackItem => 1]); throw new RuntimeException('Expected document failure'); } catch (PDOException $expected) {}
+Db::unprepared('DROP TRIGGER reject_invoice_item');
+amsva_expect(Db::count('order_invoices', '`order_id` = ?', [$rollbackOrder]) === 0 && (float) Db::value('SELECT `qty_invoiced` FROM `order_items` WHERE `id` = ?', [$rollbackItem]) === 0.0, 'Document insertion failure rolls back header and quantities');
+$docOrder = Db::insert('orders', ['status' => 'pending']);
+$docItem = Db::insert('order_items', ['order_id' => $docOrder, 'name' => 'Document', 'sku' => 'DOC', 'product_id' => 1, 'qty' => 2, 'price' => 100, 'total' => 200]);
+amsva_expect(Orders::createInvoice($docOrder, []) === null, 'Omitted quantities must not invoice items');
+amsva_expect(Orders::createInvoice($docOrder, [$docItem => 1.5]) === null, 'Fractional invoice quantity rejected');
+amsva_expect(Orders::createInvoice($docOrder, [$docItem => 3]) === null, 'Excess invoice quantity rejected');
+amsva_expect(Orders::createInvoice($docOrder, [$docItem => 1], 'other') === null, 'Unknown invoice state rejected');
+amsva_expect(Orders::createInvoice($docOrder, [$docItem => 1]) !== null, 'Valid invoice accepted');
+amsva_expect(Orders::createRefund($docOrder, [$docItem => 1], 1000) === null, 'Refund cannot exceed invoices');
+amsva_expect(Orders::createRefund($docOrder, [$docItem => 1], -1) === null, 'Negative adjustment rejected');
+amsva_expect(Orders::createRefund($docOrder, [$docItem => 1]) !== null, 'Valid refund accepted');
+amsva_expect(Orders::createRefund($docOrder, [$docItem => 1]) === null, 'Duplicate refund rejected');
+Db::update('orders', ['status' => 'canceled'], '`id` = ?', [$docOrder]);
+amsva_expect(Orders::createInvoice($docOrder, [$docItem => 1]) === null && Orders::createShipment($docOrder, [$docItem => 1]) === null && Orders::createRefund($docOrder, [$docItem => 1]) === null, 'Canceled order rejects all documents');
 echo "Finance SQLite calculations, dates, setup, reversals and partial invoices passed.\n";
