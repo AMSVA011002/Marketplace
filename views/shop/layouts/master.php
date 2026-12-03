@@ -16,6 +16,7 @@ $amsva_current_path     = Request::path();
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="<?= View::e(Helper::asset('js/context-menu.js') . '?v=' . (string) @filemtime(Config::rootPath() . '/assets/js/context-menu.js')) ?>"></script>
     <title><?= View::e($amsva_meta_title) ?> · <?= View::e($amsva_store_name) ?></title>
     <meta name="description" content="<?= View::e($amsva_meta_description) ?>">
     <meta name="amsva-csrf-token" content="<?= View::e(Auth::csrfToken()) ?>">

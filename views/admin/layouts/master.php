@@ -14,6 +14,7 @@ $amsva_store_name = (string) Config::get('app.name', 'AMSVA Marketplace');
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="<?= View::e(Helper::asset('js/context-menu.js') . '?v=' . (string) @filemtime(Config::rootPath() . '/assets/js/context-menu.js')) ?>"></script>
     <title><?= View::e($amsva_page_title ?? 'Admin') ?> · <?= View::e($amsva_store_name) ?> Admin</title>
     <meta name="amsva-csrf-token" content="<?= View::e(Auth::csrfToken()) ?>">
     <meta name="amsva-base-url" content="<?= View::e($amsva_base_url ?? Helper::url('/')) ?>">
