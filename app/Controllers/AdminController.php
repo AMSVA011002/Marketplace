@@ -903,11 +903,18 @@ class AdminController extends BaseController
         $amsva_order_id = (int) ($amsva_params['id'] ?? 0);
         $amsva_status = Request::string('status');
 
-        if (! array_key_exists($amsva_status, Orders::statuses())) {
+        if (! array_key_exists($amsva_status, Orders::statuses()) || $amsva_status === 'canceled') {
             $this->flashRedirect('error', 'Invalid order status.', '/admin/sales/orders/view/' . $amsva_order_id);
         }
 
-        Orders::updateStatus($amsva_order_id, $amsva_status);
+        $amsva_order = Orders::orderById($amsva_order_id);
+        if ($amsva_order === null || in_array((string) $amsva_order['status'], ['canceled', 'closed'], true)) {
+            $this->flashRedirect('error', 'Canceled or closed orders cannot be reopened.', '/admin/sales/orders/view/' . $amsva_order_id);
+        }
+        // The conditional update cannot revive an order canceled concurrently.
+        $amsva_updated = Db::update('orders', ['status' => $amsva_status, 'updated_at' => Db::now()], '`id` = ? AND `status` NOT IN (?, ?)', [$amsva_order_id, 'canceled', 'closed']);
+        if ($amsva_updated === 0 && (string) $amsva_order['status'] !== $amsva_status) $this->flashRedirect('error', 'Order status changed. Please reload.', '/admin/sales/orders/view/' . $amsva_order_id);
+        Orders::addComment($amsva_order_id, 'Order status changed to ' . str_replace('_', ' ', ucfirst($amsva_status)) . '.');
 
         $this->flashRedirect('success', 'Order status updated.', '/admin/sales/orders/view/' . $amsva_order_id);
     }
@@ -934,15 +941,8 @@ class AdminController extends BaseController
 
         $amsva_order_id = (int) ($amsva_params['id'] ?? 0);
 
-        Orders::updateStatus($amsva_order_id, 'canceled');
-
-        // Restore stock.
-        foreach (Orders::orderItems($amsva_order_id) as $amsva_item) {
-            $amsva_inventory = Db::first('SELECT * FROM `product_inventories` WHERE `product_id` = ? ORDER BY `id` LIMIT 1', [(int) $amsva_item['product_id']]);
-
-            if ($amsva_inventory !== null) {
-                Db::statement('UPDATE `product_inventories` SET `qty` = `qty` + ? WHERE `id` = ?', [(float) $amsva_item['qty'], (int) $amsva_inventory['id']]);
-            }
+        if (!Orders::cancelUnfulfilled($amsva_order_id)) {
+            $this->flashRedirect('error', 'Only unfulfilled orders without invoices, shipments, refunds or payment records can be canceled; stock must be available for restoration.', '/admin/sales/orders/view/' . $amsva_order_id);
         }
 
         $this->flashRedirect('success', 'Order canceled and stock restored.', '/admin/sales/orders/view/' . $amsva_order_id);
@@ -953,6 +953,11 @@ class AdminController extends BaseController
         $this->requireAdmin();
 
         $amsva_order_id = (int) ($amsva_params['id'] ?? 0);
+        $amsva_order_guard = Orders::orderById($amsva_order_id);
+        if ($amsva_order_guard === null || in_array((string) $amsva_order_guard['status'], ['canceled', 'closed'], true)) {
+            $this->flashRedirect('error', 'Documents cannot be created for canceled or closed orders.', '/admin/sales/orders/view/' . $amsva_order_id);
+        }
+
         $amsva_invoice_id = Orders::createInvoice($amsva_order_id, (array) (Request::post('qty') ?? []), Request::string('state', 'paid'));
 
         if ($amsva_invoice_id === null) {
@@ -967,7 +972,7 @@ class AdminController extends BaseController
             Db::insert('order_transactions', [
                 'transaction_id' => strtoupper(substr($amsva_payment_method, 0, 4)) . '-' . date('Ymd') . '-' . str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),
                 'status'         => 'paid',
-                'title'          => ucfirst($amsva_payment_method) . ' payment captured',
+                'title'          => 'Manual ' . ucfirst($amsva_payment_method) . ' payment record (not provider verified)',
                 'amount'         => (float) ($amsva_invoice['grand_total'] ?? 0),
                 'price'          => (float) ($amsva_invoice['grand_total'] ?? 0),
                 'order_id'       => $amsva_order_id,
@@ -986,6 +991,11 @@ class AdminController extends BaseController
         $this->requireAdmin();
 
         $amsva_order_id = (int) ($amsva_params['id'] ?? 0);
+        $amsva_order_guard = Orders::orderById($amsva_order_id);
+        if ($amsva_order_guard === null || in_array((string) $amsva_order_guard['status'], ['canceled', 'closed'], true)) {
+            $this->flashRedirect('error', 'Documents cannot be created for canceled or closed orders.', '/admin/sales/orders/view/' . $amsva_order_id);
+        }
+
         $amsva_shipment_id = Orders::createShipment(
             $amsva_order_id,
             (array) (Request::post('qty') ?? []),
@@ -1005,6 +1015,11 @@ class AdminController extends BaseController
         $this->requireAdmin();
 
         $amsva_order_id = (int) ($amsva_params['id'] ?? 0);
+        $amsva_order_guard = Orders::orderById($amsva_order_id);
+        if ($amsva_order_guard === null || in_array((string) $amsva_order_guard['status'], ['canceled', 'closed'], true)) {
+            $this->flashRedirect('error', 'Documents cannot be created for canceled or closed orders.', '/admin/sales/orders/view/' . $amsva_order_id);
+        }
+
         $amsva_refund_id = Orders::createRefund(
             $amsva_order_id,
             (array) (Request::post('qty') ?? []),
@@ -1189,14 +1204,13 @@ class AdminController extends BaseController
 
         $amsva_handle = fopen('php://output', 'w');
 
-        // PHP 8.4 deprecates the implicit proprietary escape; RFC-823 CSV is
-        // produced when escaping is disabled (empty string on 8.4+).
-        $amsva_escape = PHP_VERSION_ID >= 80400 ? '' : '\\';
+        // Disable the proprietary escape and neutralize spreadsheet formulas.
+        $amsva_escape = '';
 
         fputcsv($amsva_handle, $amsva_columns, ',', '"', $amsva_escape);
 
         foreach ($amsva_rows as $amsva_row) {
-            fputcsv($amsva_handle, array_values($amsva_row), ',', '"', $amsva_escape);
+            fputcsv($amsva_handle, array_map([Helper::class, 'csvSafeCell'], array_values($amsva_row)), ',', '"', $amsva_escape);
         }
 
         fclose($amsva_handle);

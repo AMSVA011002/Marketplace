@@ -356,7 +356,7 @@ class ShopController extends BaseController
     public function addToCart(array $amsva_params = []): void
     {
         $amsva_product_id = Request::integer('product_id');
-        $amsva_qty        = max(1, Request::float('qty', 1));
+        $amsva_qty        = Request::float('qty', 1);
 
         // Configurable products: resolve the chosen variant.
         $amsva_additional = [];
@@ -473,7 +473,7 @@ class ShopController extends BaseController
         $amsva_shipping = Cart::address('shipping');
         $amsva_rates    = Cart::shippingRates();
         $amsva_selected = Cart::selectedShipping();
-        $amsva_payments = (array) Config::get('payments', []);
+        $amsva_payments = array_filter((array) Config::get('payments', []), static fn ($payment, $method): bool => Orders::paymentAllowed((string) $method), ARRAY_FILTER_USE_BOTH);
         $amsva_selected_payment = (string) Session::get('amsva_payment_method', 'cod');
         $amsva_summary  = Cart::summary();
 
@@ -596,9 +596,8 @@ class ShopController extends BaseController
     public function checkoutPayment(array $amsva_params = []): void
     {
         $amsva_method = Request::string('payment_method');
-        $amsva_payments = (array) Config::get('payments', []);
 
-        if (! isset($amsva_payments[$amsva_method]) || empty($amsva_payments[$amsva_method]['enabled'])) {
+        if (! Orders::paymentAllowed($amsva_method)) {
             $this->respond(false, 'Please select a valid payment method.', '/checkout');
         }
 
@@ -620,10 +619,9 @@ class ShopController extends BaseController
         }
 
         $amsva_payment_method = (string) Session::get('amsva_payment_method', 'cod');
-        $amsva_payments = (array) Config::get('payments', []);
 
-        if (! isset($amsva_payments[$amsva_payment_method])) {
-            $amsva_payment_method = 'cod';
+        if (!Orders::paymentAllowed($amsva_payment_method)) {
+            $this->respond(false, 'Please select an available payment method.', '/checkout');
         }
 
         Cart::refreshTaxRates();
@@ -652,6 +650,9 @@ class ShopController extends BaseController
 
         $amsva_order_id = (int) $amsva_result['order_id'];
         $amsva_order = Orders::orderById($amsva_order_id);
+        if ($amsva_order !== null && (int) ($amsva_order['customer_id'] ?? 0) === 0) {
+            Orders::rememberGuestConfirmation($amsva_order_id);
+        }
 
         Session::forget('amsva_payment_method');
         Session::forget('amsva_reviewed_tax_fingerprint');
@@ -678,12 +679,8 @@ class ShopController extends BaseController
         $amsva_order_id = (int) ($amsva_params['id'] ?? 0);
         $amsva_order = Orders::orderById($amsva_order_id);
 
-        if ($amsva_order === null) {
+        if ($amsva_order === null || !Orders::canViewConfirmation($amsva_order, Auth::customerId())) {
             self::abort(404, 'Order not found.');
-        }
-
-        if ($amsva_order['customer_id'] !== null && (int) $amsva_order['customer_id'] !== Auth::customerId()) {
-            self::abort(403, 'You are not allowed to view this order.');
         }
 
         View::render('shop/pages/checkout-success', array_merge($this->shopShared(), [
@@ -953,38 +950,50 @@ class ShopController extends BaseController
         ];
 
         $amsva_password = (string) (Request::post('new_password') ?? '');
-
-        if ($amsva_password !== '') {
+        $amsva_email_changed = $amsva_email !== strtolower((string) ($amsva_customer['email'] ?? ''));
+        if ($amsva_password !== '' || $amsva_email_changed) {
             $amsva_has_password = ! empty($amsva_customer['password']);
             $amsva_recent = Session::get('amsva_recent_social_auth');
+            $amsva_recent_age = time() - (int) (is_array($amsva_recent) ? ($amsva_recent['time'] ?? 0) : 0);
             $amsva_recent_social = is_array($amsva_recent)
                 && (int) ($amsva_recent['customer_id'] ?? 0) === $amsva_customer_id
-                && time() - (int) ($amsva_recent['time'] ?? 0) <= 600;
-            if (($amsva_has_password && ! Helper::verifyPassword((string) Request::post('current_password'), (string) $amsva_customer['password']))
+                && $amsva_recent_age >= 0 && $amsva_recent_age <= 600;
+            if (($amsva_has_password && ! Helper::verifyPassword(Request::post('current_password'), (string) $amsva_customer['password']))
                 || (! $amsva_has_password && ! $amsva_recent_social)) {
-                $this->flashRedirect('error', $amsva_has_password ? 'Your current password is incorrect.' : 'Sign out and sign in with your social account again before setting a password.', '/customer/account/profile');
+                $this->flashRedirect('error', $amsva_has_password ? 'Enter your current password to change your email or password.' : 'Sign out and sign in with your social account again before changing your email or password.', '/customer/account/profile');
             }
+        }
+        if ($amsva_password !== '') {
             if (!Helper::validNewPassword($amsva_password) || $amsva_password !== Request::post('new_password_confirmation')) {
                 $this->flashRedirect('error', 'Passwords must match and contain between 12 and 72 bytes.', '/customer/account/profile');
             }
             $amsva_update['password'] = Helper::hash($amsva_password);
-            Session::forget('amsva_recent_social_auth');
         }
 
-        if (Request::boolean('subscribed_to_news_letter')) {
-            $amsva_update['subscribed_to_news_letter'] = 1;
-
-            if (Db::count('newsletter_subscribers', '`email` = ?', [$amsva_email]) === 0) {
+        $amsva_subscribed = Request::boolean('subscribed_to_news_letter');
+        $amsva_update['subscribed_to_news_letter'] = $amsva_subscribed ? 1 : 0;
+        $amsva_sensitive = $amsva_password !== '' || $amsva_email_changed;
+        if ($amsva_sensitive) PasswordReset::ensureSchema();
+        $amsva_updated = Db::transaction(static function () use ($amsva_customer_id, $amsva_customer, $amsva_update, $amsva_sensitive, $amsva_subscribed, $amsva_email): bool {
+            $lock = Db::driver() === 'mysql' ? ' FOR UPDATE' : '';
+            $current = Db::first('SELECT `email`, `password`, `status` FROM `customers` WHERE `id` = ?' . $lock, [$amsva_customer_id]);
+            // Reauthentication and the session were checked against this snapshot.
+            // Reject all stale submissions, including ordinary profile edits that
+            // could otherwise restore an old email after a concurrent change.
+            if (!$current || (int) $current['status'] !== 1
+                || $current['email'] !== $amsva_customer['email'] || $current['password'] !== $amsva_customer['password']) return false;
+            Db::update('customers', $amsva_update, '`id` = ?', [$amsva_customer_id]);
+            if ($amsva_sensitive) Db::delete('customer_password_resets', '`customer_id` = ?', [$amsva_customer_id]);
+            if ($amsva_subscribed && Db::count('newsletter_subscribers', '`email` = ?', [$amsva_email]) === 0) {
                 Db::insert('newsletter_subscribers', [
                     'email' => $amsva_email, 'token' => Helper::token(20), 'is_subscribed' => 1,
                     'customer_id' => $amsva_customer_id, 'created_at' => Db::now(), 'updated_at' => Db::now(),
                 ]);
             }
-        } else {
-            $amsva_update['subscribed_to_news_letter'] = 0;
-        }
-
-        Db::update('customers', $amsva_update, '`id` = ?', [$amsva_customer_id]);
+            return true;
+        });
+        if (!$amsva_updated) $this->flashRedirect('error', 'Your account changed. Please sign in again and retry.', '/customer/account/profile');
+        if ($amsva_sensitive) Session::forget('amsva_recent_social_auth');
 
         $this->flashRedirect('success', 'Profile updated successfully.', '/customer/account/profile');
     }

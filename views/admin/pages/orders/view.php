@@ -30,7 +30,7 @@ $amsva_statuses = $amsva_statuses ?? Orders::statuses();
 $amsva_can_invoice = count($amsva_invoiceable ?? []) > 0 && ! in_array($amsva_order['status'], ['canceled', 'closed', 'fraud'], true);
 $amsva_can_ship    = count($amsva_shippable ?? []) > 0 && ! in_array($amsva_order['status'], ['canceled', 'closed', 'fraud'], true);
 $amsva_can_refund  = count($amsva_refundable ?? []) > 0;
-$amsva_can_cancel  = ! in_array($amsva_order['status'], ['canceled', 'closed', 'completed', 'fraud'], true);
+$amsva_can_cancel  = in_array($amsva_order['status'], ['pending', 'pending_payment', 'processing', 'holded'], true) && empty($amsva_invoices) && empty($amsva_shipments) && empty($amsva_refunds) && empty($amsva_transactions);
 
 $amsva_render_address = static function (?array $amsva_address): string {
     if ($amsva_address === null) { return '<span class="amsva-cell-muted">—</span>'; }
@@ -103,6 +103,7 @@ $amsva_qty_inputs = static function (array $amsva_qtys, string $amsva_default = 
             <label class="visually-hidden" for="amsvaOrderStatus">Order status</label>
             <select class="amsva-select" id="amsvaOrderStatus" name="status" style="width:auto;min-width:170px">
                 <?php foreach ($amsva_statuses as $amsva_key => $amsva_label): ?>
+                    <?php if ($amsva_key === 'canceled' && $amsva_order['status'] !== 'canceled') continue; ?>
                     <option value="<?= View::e($amsva_key) ?>" <?= (string) $amsva_order['status'] === $amsva_key ? 'selected' : '' ?>><?= View::e($amsva_label) ?></option>
                 <?php endforeach; ?>
             </select>
@@ -324,9 +325,9 @@ $amsva_qty_inputs = static function (array $amsva_qtys, string $amsva_default = 
                         </select>
                     </div>
                     <div>
-                        <label class="amsva-form-label" for="amsvaInvoicePayment">Capture Payment</label>
+                        <label class="amsva-form-label" for="amsvaInvoicePayment">Record Manual Payment (not provider verified)</label>
                         <select class="amsva-select" id="amsvaInvoicePayment" name="payment_transaction">
-                            <option value="">Do not capture</option>
+                            <option value="">Do not record</option>
                             <option value="cod">Cash On Delivery</option><option value="transfer">Money Transfer</option><option value="paypal">PayPal</option><option value="stripe">Stripe</option>
                         </select>
                     </div>

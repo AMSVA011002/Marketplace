@@ -68,7 +68,7 @@ $amsva_customer = $amsva_customer ?? [];
                         <div class="row g-3">
                             <?php if (! empty($amsva_customer['password'])): ?>
                             <div class="col-md-4">
-                                <label class="form-amsva-label" for="amsvaProfileCurrent">Current Password</label>
+                                <label class="form-amsva-label" for="amsvaProfileCurrent">Current Password (required to change email or password)</label>
                                 <input class="form-amsva-control" type="password" id="amsvaProfileCurrent" name="current_password" autocomplete="current-password">
                             </div>
                             <?php endif; ?>

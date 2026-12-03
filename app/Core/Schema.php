@@ -113,6 +113,51 @@ final class Schema
         return $amsva_statements;
     }
 
+    /**
+     * Verify security-table unique keys. Create missing tables only when needed,
+     * so the normal runtime database user can be deprived of DDL privileges.
+     */
+    public static function ensureSecurityTable(string $table): void
+    {
+        $required = [
+            'customer_password_resets' => [['customer_id'], ['token_hash']],
+            'customer_social_identities' => [['provider', 'subject_hash'], ['customer_id', 'provider']],
+        ];
+        if (!isset($required[$table])) throw new InvalidArgumentException('Unknown security table');
+        $driver = Db::driver();
+        $exists = $driver === 'mysql'
+            ? (int) Db::value('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?', [$table]) > 0
+            : (int) Db::value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", [$table]) > 0;
+        if (!$exists) {
+            $statements = $table === 'customer_password_resets' ? self::passwordResetStatements($driver) : self::socialStatements($driver);
+            foreach ($statements as $statement) Db::unprepared($statement);
+        }
+        $indexes = [];
+        $invalid = [];
+        if ($driver === 'mysql') {
+            $rows = Db::select('SELECT INDEX_NAME AS idx, COLUMN_NAME AS col, SEQ_IN_INDEX AS seq, NON_UNIQUE AS non_unique, SUB_PART AS prefix_length FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? ORDER BY INDEX_NAME, SEQ_IN_INDEX', [$table]);
+            foreach ($rows as $row) {
+                $name = (string) $row['idx'];
+                if ((int) $row['non_unique'] !== 0 || $row['prefix_length'] !== null || !is_string($row['col'])) { $invalid[$name] = true; continue; }
+                $indexes[$name][(int) $row['seq']] = $row['col'];
+            }
+        } else {
+            foreach (Db::select('PRAGMA index_list(' . Db::quote($table) . ')') as $index) {
+                if ((int) $index['unique'] !== 1 || (int) ($index['partial'] ?? 0) !== 0) continue;
+                $columns = Db::select('PRAGMA index_info(' . Db::quote((string) $index['name']) . ')');
+                foreach ($columns as $column) {
+                    if (is_string($column['name'])) $indexes[(string) $index['name']][(int) $column['seqno'] + 1] = $column['name'];
+                    else $invalid[(string) $index['name']] = true;
+                }
+            }
+        }
+        $found = [];
+        foreach ($indexes as $name => $columns) { if (isset($invalid[$name])) continue; ksort($columns); $found[] = array_values($columns); }
+        foreach ($required[$table] as $columns) {
+            if (!in_array($columns, $found, true)) throw new RuntimeException('A required security index is missing. Apply the security upgrade before continuing.');
+        }
+    }
+
     /** Create social identity storage without altering existing accounts. */
     public static function socialStatements(string $amsva_driver): array
     {

@@ -126,8 +126,8 @@ final class Cart
             return ['ok' => false, 'message' => 'This product is no longer available.'];
         }
 
-        if ($amsva_qty < 1) {
-            $amsva_qty = 1;
+        if (!self::validQuantity($amsva_qty)) {
+            return ['ok' => false, 'message' => 'Please enter a whole quantity of at least one.'];
         }
 
         $amsva_available = Catalog::productQty($amsva_product_id);
@@ -195,6 +195,12 @@ final class Cart
         return ['ok' => true, 'message' => 'Product added to cart successfully.', 'item_id' => $amsva_item_id];
     }
 
+    /** Inventory is stored as whole units. */
+    public static function validQuantity(float $quantity): bool
+    {
+        return is_finite($quantity) && $quantity >= 1 && $quantity <= 1000000 && floor($quantity) === $quantity;
+    }
+
     public static function updateItem(int $amsva_item_id, float $amsva_qty): array
     {
         $amsva_item = self::item($amsva_item_id);
@@ -203,8 +209,11 @@ final class Cart
             return ['ok' => false, 'message' => 'Cart item not found.'];
         }
 
-        if ($amsva_qty <= 0) {
+        if ($amsva_qty === 0.0) {
             return self::removeItem($amsva_item_id);
+        }
+        if (!self::validQuantity($amsva_qty)) {
+            return ['ok' => false, 'message' => 'Please enter a whole quantity of at least one.'];
         }
 
         $amsva_available = Catalog::productQty((int) $amsva_item['product_id']);

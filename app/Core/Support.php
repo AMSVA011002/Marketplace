@@ -242,6 +242,13 @@ final class Helper
         return is_string($value) && strlen($value) <= 72 && !str_contains($value, "\0") && password_verify($value, $hash);
     }
 
+    /** Prevent untrusted CSV cells from being interpreted as spreadsheet formulas. */
+    public static function csvSafeCell(mixed $value): mixed
+    {
+        if (!is_string($value)) return $value;
+        return preg_match('/\A(?:[\x00-\x20]*[=+@-]|[\t\r\n])/', $value) ? "'" . $value : $value;
+    }
+
     /** Hash a password. */
     public static function hash(string $amsva_plain): string
     {

@@ -55,7 +55,7 @@ final class SocialAuth
 
     public static function ensureSchema(): void
     {
-        foreach (Schema::socialStatements(Db::driver()) as $statement) Db::statement($statement);
+        Schema::ensureSecurityTable('customer_social_identities');
     }
 
     /** Create an email-free account only after a provider identity has been verified. */

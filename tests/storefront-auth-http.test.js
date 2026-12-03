@@ -1,8 +1,8 @@
-// Non-destructive smoke test on a configured disposable installation with demo seed data.
-// node tests/storefront-auth-http.test.js http://127.0.0.1:8094/
+// Non-destructive smoke test with a pre-created disposable customer.
+// node tests/storefront-auth-http.test.js <url> <customer-email> <password>
 const assert = require('node:assert/strict');
-const base = process.argv[2];
-if (!base) throw Error('Pass a disposable installed site URL');
+const [base, email, password] = process.argv.slice(2);
+if (!base || !email || !password) throw Error('Pass a disposable installed site URL and test customer credentials');
 const url = p => new URL(p.replace(/^\//, ''), base.endsWith('/') ? base : base + '/');
 (async () => {
     let res = await fetch(url('customer/login'));
@@ -34,9 +34,9 @@ const url = p => new URL(p.replace(/^\//, ''), base.endsWith('/') ? base : base 
     const post = (path, data) => fetch(url(path), {method: 'POST', redirect: 'manual', headers: {'content-type': 'application/x-www-form-urlencoded', cookie}, body: new URLSearchParams(data)});
     res = await post('customer/social/google/start', {_token: 'invalid'}); assert.equal(res.status, 419);
     res = await fetch(url('customer/social/google/callback?state=invalid&code=invalid'), {redirect: 'manual', headers: {cookie}}); assert.equal(res.status, 302); assert.ok(res.headers.get('location').endsWith('/customer/login'));
-    res = await post('customer/login', {_token: token, email: 'nimal@example.com', password: 'customer123'});
+    res = await post('customer/login', {_token: token, email, password});
     assert.equal(res.status, 302); assert.ok(res.headers.get('location').endsWith('/customer/account'));
     cookie = (res.headers.get('set-cookie') || '').split(';')[0];
-    res = await fetch(url('customer/account'), {headers: {cookie}}); html = await res.text(); assert.equal(res.status, 200); assert.ok(html.includes('Hello, Nimal'));
+    res = await fetch(url('customer/account'), {headers: {cookie}}); html = await res.text(); assert.equal(res.status, 200); assert.ok(html.includes('Hello,'));
     console.log('Storefront footer, login, CSRF and callback smoke tests passed.');
 })().catch(e => { console.error(e); process.exitCode = 1; });

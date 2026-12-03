@@ -10,19 +10,20 @@ final class Request
     /** Path of the incoming request, normalised to start with "/". */
     public static function path(): string
     {
-        $amsva_rewrite = $_SERVER['HTTP_X_REWRITE_URL'] ?? null;
-
+        // HTTP headers are client-controlled. Do not allow a forged rewrite
+        // header or query parameter to bypass proxy path-based access controls.
+        // Only enable this compatibility mode behind a proxy that overwrites
+        // the header and independently enforces authorization on routed paths.
+        $amsva_rewrite = Config::get('security.trust_rewrite_header', false) ? ($_SERVER['HTTP_X_REWRITE_URL'] ?? null) : null;
         if (is_string($amsva_rewrite) && $amsva_rewrite !== '') {
             $amsva_path = (string) parse_url($amsva_rewrite, PHP_URL_PATH);
-        } elseif (isset($_GET['_route_']) && is_string($_GET['_route_'])) {
-            $amsva_path = $_GET['_route_'];
         } else {
             $amsva_path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
         }
 
         $amsva_base = Config::baseUrl();
 
-        if ($amsva_base !== '' && str_starts_with($amsva_path, $amsva_base)) {
+        if ($amsva_base !== '' && ($amsva_path === $amsva_base || str_starts_with($amsva_path, $amsva_base . '/'))) {
             $amsva_path = substr($amsva_path, strlen($amsva_base));
         }
 
