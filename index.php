@@ -45,6 +45,14 @@ if (! Config::installed()) {
     exit;
 }
 
+// A fresh deployment has no tables yet. Guide the owner to setup instead of
+// connecting to an uninitialised database and showing a generic 500 error.
+if (! Config::installed()) {
+    header('Cache-Control: no-store');
+    header('Location: ' . Helper::url('/install.php'), true, 302);
+    exit;
+}
+
 $amsva_config = Config::get('app');
 
 if (! empty($amsva_config['debug'])) {
