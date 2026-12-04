@@ -24,6 +24,8 @@
 4. Remove demo customers and change all sample credentials (fresh installs disable them and use random passwords; older installs are unchanged and may contain `customer123`), review role assignments and `all` roles, rotate exposed secrets, and store secrets outside version control with least-privilege file permissions. Restrict admin access, database access and backups. Configure provider credentials privately and validate live OAuth callbacks using the existing README instructions.
 5. Provision writable, private `storage/cache/security-rate-limit` (its parent is created by the application); test permissions and monitor 429s and failures. Add trusted-edge distributed and account-aware abuse protection and size/retention controls before deploying across servers. Review false positives for shared addresses.
 
+**Database encryption:** Existing database records are not application-encrypted, and at-rest encryption is not enabled or verified by this repository. Optional fail-closed remote MySQL TLS configuration, provider TDE coverage, independently protected keys and encrypted backups are addressed in [DATABASE_SECURITY.md](DATABASE_SECURITY.md). MySQL/TLS remains untested here.
+
 ## Important remaining work
 
 - Email addresses are not verified at registration or when changed. Reauthentication alone does not prove ownership of a new mailbox. Implement verified email changes and registration with secure notification, expiration and recovery workflows; independently test concurrent account changes and reset issuance/redemption. Direct database changes can bypass application-side token revocation; an account reverted to a previous email/password or re-enabled before a token expires may make its old token valid again.

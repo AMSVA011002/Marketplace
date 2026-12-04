@@ -62,6 +62,11 @@ try {
     Db::update('customers', ['status' => 1], '`id` = ?', [$customer]);
     PasswordReset::revoke($disabled);
     security_check(!PasswordReset::valid($disabled), 'Revocation rejects token');
+    security_check(Db::mysqlTlsSettings([])['required'] === false, 'MySQL TLS remains opt-in for existing installations');
+    foreach ([['tls' => ['required' => 'true']], ['tls' => ['required' => true]], ['tls' => ['required' => true, 'ca_file' => 'relative.pem']], ['tls' => ['required' => true, 'ca_file' => '/nonexistent/ca.pem']], ['socket' => '/tmp/mysql.sock', 'tls' => ['required' => true, 'ca_file' => __FILE__]]] as $invalidTls) {
+        try { Db::mysqlTlsSettings($invalidTls); throw new Exception('Invalid TLS settings accepted'); } catch (RuntimeException $expected) {}
+    }
+    security_check(Db::mysqlTlsSettings(['tls' => ['required' => true, 'ca_file' => __FILE__]])['required'] === true, 'Readable CA required before MySQL TLS connection');
     security_check(Orders::paymentAllowed('cod') && !Orders::paymentAllowed('stripe') && !Orders::paymentAllowed('paypal'), 'Unimplemented online payments are blocked');
     Config::configure(['payments' => ['stripe' => ['enabled' => true]]]);
     security_check(!Orders::paymentAllowed('stripe'), 'Enabling a placeholder must not fake a capture');

@@ -53,26 +53,60 @@ final class Db
             $amsva_pass = null;
         }
 
+        $amsva_options = [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES   => false,
+        ];
+        $amsva_require_tls = false;
+        if ($amsva_driver === 'mysql') {
+            $amsva_tls = self::mysqlTlsSettings($amsva_config);
+            $amsva_require_tls = $amsva_tls['required'];
+            if ($amsva_require_tls) {
+                // Refuse configurations/drivers without certificate verification.
+                if (!defined('PDO::MYSQL_ATTR_SSL_CA') || !defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT')) {
+                    throw new RuntimeException('The MySQL PDO driver does not support verified TLS.');
+                }
+                $amsva_options[constant('PDO::MYSQL_ATTR_SSL_CA')] = $amsva_tls['ca_file'];
+                $amsva_options[constant('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT')] = true;
+            }
+        }
         try {
-            self::$amsva_pdo = new PDO($amsva_dsn, $amsva_user, $amsva_pass, [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false,
-            ]);
+            $amsva_connection = new PDO($amsva_dsn, $amsva_user, $amsva_pass, $amsva_options);
+            if ($amsva_require_tls) {
+                $amsva_cipher_query = $amsva_connection->query("SHOW SESSION STATUS LIKE 'Ssl_cipher'");
+                $amsva_cipher = $amsva_cipher_query === false ? false : $amsva_cipher_query->fetch(PDO::FETCH_NUM);
+                if (!is_array($amsva_cipher) || !isset($amsva_cipher[1]) || (string) $amsva_cipher[1] === '') {
+                    throw new RuntimeException('The database connection did not negotiate TLS.');
+                }
+            }
         } catch (PDOException $amsva_exception) {
             // Do not print connection strings or credentials in an HTTP response.
             throw new RuntimeException('Database connection failed. Check the server details, credentials, database and PDO driver.', 0, $amsva_exception);
         }
 
         if (self::$amsva_driver === 'mysql') {
-            self::$amsva_pdo->exec("SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION'");
-            self::$amsva_pdo->exec("SET NAMES utf8mb4");
+            $amsva_connection->exec("SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION'");
+            $amsva_connection->exec("SET NAMES utf8mb4");
         } else {
-            self::$amsva_pdo->exec('PRAGMA foreign_keys = ON');
-            self::$amsva_pdo->exec('PRAGMA journal_mode = WAL');
+            $amsva_connection->exec('PRAGMA foreign_keys = ON');
+            $amsva_connection->exec('PRAGMA journal_mode = WAL');
         }
 
+        self::$amsva_pdo = $amsva_connection;
         return self::$amsva_pdo;
+    }
+
+    /** Validate TLS settings before attempting a TCP MySQL connection. */
+    public static function mysqlTlsSettings(array $config): array
+    {
+        $tls = $config['tls'] ?? ['required' => false];
+        if (!is_array($tls) || !is_bool($tls['required'] ?? false)) throw new RuntimeException('Invalid MySQL TLS configuration.');
+        if (!($tls['required'] ?? false)) return ['required' => false, 'ca_file' => ''];
+        if (!empty($config['socket'])) throw new RuntimeException('MySQL TLS is configured for TCP, not a Unix socket.');
+        $ca = $tls['ca_file'] ?? '';
+        if (!is_string($ca) || !str_starts_with($ca, '/') || !is_file($ca) || !is_readable($ca)) throw new RuntimeException('MySQL TLS requires an absolute path to a readable trusted CA certificate file.');
+        return ['required' => true, 'ca_file' => $ca];
     }
 
     public static function driver(): string
