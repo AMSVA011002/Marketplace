@@ -84,6 +84,29 @@ final class SocialAuth
         return $result;
     }
 
+    /** Check database prerequisites without modifying schema or customer data. */
+    public static function databaseReady(): bool
+    {
+        try {
+            Schema::ensureSecurityTable('customer_social_identities', false);
+            $driver = Db::driver();
+            if ($driver === 'mysql') {
+                $rows = Db::select("SELECT COLUMN_NAME AS name, IS_NULLABLE AS nullable FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'customers' AND COLUMN_NAME IN ('email', 'password')");
+                $nullable = [];
+                foreach ($rows as $row) $nullable[(string) $row['name']] = strtoupper((string) $row['nullable']) === 'YES';
+            } else {
+                $rows = Db::select('PRAGMA table_info(`customers`)');
+                $nullable = [];
+                foreach ($rows as $row) {
+                    if (in_array($row['name'], ['email', 'password'], true)) $nullable[(string) $row['name']] = (int) $row['notnull'] === 0;
+                }
+            }
+            return ($nullable['email'] ?? false) && ($nullable['password'] ?? false);
+        } catch (Throwable $error) {
+            return false;
+        }
+    }
+
     public static function ensureSchema(): void
     {
         Schema::ensureSecurityTable('customer_social_identities');

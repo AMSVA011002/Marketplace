@@ -1,0 +1,8 @@
+{
+  "base_url": "https://amsvatest.hstn.me",
+  "providers": {
+    "google": { "client_id": "", "client_secret": "" },
+    "facebook": { "client_id": "", "client_secret": "" },
+    "x": { "client_id": "", "client_secret": "" }
+  }
+}

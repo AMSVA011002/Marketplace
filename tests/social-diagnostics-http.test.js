@@ -30,6 +30,7 @@ class Browser {
     const html = await response.text();
     assert.match(html, /Customer social sign-in setup/);
     assert.match(html, /PHP cURL:/);
+    assert.match(html, /Social database prerequisites:.*Present/s);
     for (const name of ['Google', 'Facebook', 'X']) assert.ok(html.includes(name + ':'), name);
     assert.ok(!html.includes('fake-client-secret') && !html.includes('fake-client-id'), 'No OAuth credentials in page');
     assert.match(response.headers.get('cache-control') || '', /no-store/i);
