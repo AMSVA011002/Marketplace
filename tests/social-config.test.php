@@ -22,9 +22,17 @@ try {
         social_config_expect($config['redirect'] === 'https://shop.example.test/store/customer/social/' . $provider . '/callback', 'Callback URL for ' . $provider);
     }
     social_config_expect(SocialAuth::config('instagram') === null, 'Unsupported providers must not be accepted');
+    $diagnostics = SocialAuth::diagnostics();
+    foreach (SocialAuth::PROVIDERS as $provider => $label) {
+        social_config_expect($diagnostics['providers'][$provider]['enabled'] && $diagnostics['providers'][$provider]['source'] === 'private file', 'Diagnostics show configured provider');
+    }
+    $encoded = json_encode($diagnostics, JSON_THROW_ON_ERROR);
+    social_config_expect(!str_contains($encoded, 'google-id') && !str_contains($encoded, 'google-secret'), 'Diagnostics never reveal credentials');
     putenv('AMSVA_SOCIAL_BASE_URL=https://override.example.test/shop');
     putenv('AMSVA_SOCIAL_GOOGLE_CLIENT_ID=env-id');
     social_config_expect(SocialAuth::config('google') === null, 'Partial environment credentials must not mix with the file');
+    $status = SocialAuth::diagnostics()['providers']['google'];
+    social_config_expect(!$status['enabled'] && !$status['credentials_present'] && $status['source'] === 'environment', 'Partial environment credentials diagnosed without file mixing');
     putenv('AMSVA_SOCIAL_GOOGLE_CLIENT_SECRET=env-secret');
     $config = SocialAuth::config('google');
     social_config_expect($config !== null && $config['id'] === 'env-id' && $config['secret'] === 'env-secret' && $config['redirect'] === 'https://override.example.test/shop/customer/social/google/callback', 'Environment credentials must override file credentials as a pair');
@@ -34,6 +42,8 @@ try {
         putenv('AMSVA_SOCIAL_BASE_URL=' . $invalid);
         social_config_expect(SocialAuth::baseUrl() === null && SocialAuth::config('facebook') === null, 'Invalid base URL must fail closed');
     }
+    putenv('AMSVA_SOCIAL_BASE_URL=http://shop.example.test');
+    social_config_expect(SocialAuth::diagnostics()['base_url'] === null && !SocialAuth::diagnostics()['providers']['facebook']['enabled'], 'Invalid base URL diagnosed as disabled');
     putenv('AMSVA_SOCIAL_BASE_URL');
     file_put_contents($file, '{invalid json');
     social_config_expect(SocialAuth::baseUrl() === null && SocialAuth::config('facebook') === null, 'Invalid JSON must fail closed');

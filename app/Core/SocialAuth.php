@@ -2,6 +2,9 @@
 /** Server-side authorization-code flows. Provider subjects are never matched by email. */
 declare(strict_types=1);
 
+/** Sanitized transport failures; never include provider URLs, tokens or response bodies. */
+final class SocialAuthTransportException extends RuntimeException {}
+
 final class SocialAuth
 {
     public const PROVIDERS = ['google' => 'Google', 'facebook' => 'Facebook', 'x' => 'X'];
@@ -51,6 +54,34 @@ final class SocialAuth
         $base = self::baseUrl();
         if ($id === '' || $secret === '' || $base === null) return null;
         return ['id' => $id, 'secret' => $secret, 'redirect' => $base . '/customer/social/' . $provider . '/callback'];
+    }
+
+    /** Safe host diagnostics: no credential values, file paths, or provider responses. */
+    public static function diagnostics(): array
+    {
+        $file = self::fileSettings();
+        $base = self::baseUrl();
+        $curl = function_exists('curl_init');
+        $result = ['curl' => $curl, 'base_url' => $base, 'providers' => []];
+        foreach (self::PROVIDERS as $provider => $label) {
+            $prefix = 'AMSVA_SOCIAL_' . strtoupper($provider) . '_';
+            $envId = getenv($prefix . 'CLIENT_ID');
+            $envSecret = getenv($prefix . 'CLIENT_SECRET');
+            $env = $envId !== false || $envSecret !== false;
+            $providers = $file['providers'] ?? [];
+            $settings = is_array($providers) && is_array($providers[$provider] ?? null) ? $providers[$provider] : [];
+            $id = $env ? $envId : ($settings['client_id'] ?? '');
+            $secret = $env ? $envSecret : ($settings['client_secret'] ?? '');
+            $credentialsPresent = is_string($id) && trim($id) !== '' && is_string($secret) && trim($secret) !== '';
+            $result['providers'][$provider] = [
+                'label' => $label,
+                'source' => $env ? 'environment' : 'private file',
+                'credentials_present' => $credentialsPresent,
+                'enabled' => $curl && $base !== null && $credentialsPresent,
+                'callback' => $base === null ? null : $base . '/customer/social/' . $provider . '/callback',
+            ];
+        }
+        return $result;
     }
 
     public static function ensureSchema(): void
@@ -131,15 +162,27 @@ final class SocialAuth
     private static function request(string $url, ?array $post = null, array $headers = []): array
     {
         $ch = curl_init($url);
+        if ($ch === false) throw new SocialAuthTransportException('Could not initialize cURL');
         $headers[] = 'Accept: application/json';
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_HTTPHEADER => $headers]);
+        $body = '';
+        $tooLarge = false;
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => false, CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body, &$tooLarge): int {
+                if (strlen($body) + strlen($chunk) > 65536) { $tooLarge = true; return 0; }
+                $body .= $chunk;
+                return strlen($chunk);
+            },
+        ]);
         if ($post !== null) { curl_setopt($ch, CURLOPT_POST, true); curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post, '', '&', PHP_QUERY_RFC3986)); }
-        $body = curl_exec($ch);
-        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $success = curl_exec($ch);
+        $error = curl_errno($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
-        if (!is_string($body) || strlen($body) > 65536 || $status < 200 || $status >= 300) throw new RuntimeException('Provider request failed');
+        if ($tooLarge) throw new SocialAuthTransportException('Provider response exceeded size limit');
+        if ($success === false) throw new SocialAuthTransportException('Provider connection failed (cURL error ' . (int) $error . ')');
+        if ($status < 200 || $status >= 300) throw new SocialAuthTransportException('Provider returned HTTP ' . $status);
         $result = json_decode($body, true);
-        if (!is_array($result)) throw new RuntimeException('Invalid provider response');
+        if (!is_array($result)) throw new SocialAuthTransportException('Provider response was not valid JSON');
         return $result;
     }
 }
