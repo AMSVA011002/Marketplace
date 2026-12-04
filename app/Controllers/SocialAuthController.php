@@ -72,7 +72,7 @@ final class SocialAuthController extends BaseController
             Flash::success($newCustomer ? 'Welcome! Please add your name and contact email in your profile.' : 'Welcome back! You are signed in.');
             $this->redirect($this->intendedUrl('amsva_intended', '/customer/account'));
         } catch (Throwable $e) {
-            error_log('Social authentication failed for ' . $provider . ': ' . get_class($e));
+            error_log('Social authentication failed for ' . $provider . ': ' . ($e instanceof SocialAuthTransportException ? $e->getMessage() : get_class($e)));
             $this->flashRedirect('error', 'Social sign-in could not be completed. Please try again.', Auth::customerCheck() ? '/customer/account' : '/customer/login');
         }
     }

@@ -1129,6 +1129,7 @@ class AdminController extends BaseController
             'amsva_page_title' => 'My Account',
             'amsva_user'       => Auth::admin(),
             'amsva_roles'      => Db::select('SELECT * FROM `roles` ORDER BY `id` ASC'),
+            'amsva_social_diagnostics' => (($amsva_admin = Auth::admin()) !== null && ($amsva_admin['role_name'] ?? '') === 'Administrator' && ($amsva_admin['role_permission_type'] ?? '') === 'all') ? SocialAuth::diagnostics() : null,
         ]), 'admin/layouts/master');
     }
 
