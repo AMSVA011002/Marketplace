@@ -63,6 +63,8 @@ Optional environment settings are `AMSVA_STORE_NAME`, `AMSVA_TAGLINE`, `AMSVA_TI
 
 The marker `storage/installed` locks the browser installer. A destructive CLI reinstall requires `php install.php --reset` and new administrator environment variables; it drops Marketplace tables in the selected database. Back up first. Browser reinstallation is disabled by default and may also be blocked by Apache.
 
+**Database security:** database encryption at rest must be enabled and verified with the hosting provider; this repository does not enable it. Remote MySQL can be configured to require verified TLS. See [DATABASE_SECURITY.md](DATABASE_SECURITY.md) for the threat model, setup, backup encryption and limitations.
+
 ## Demo accounts & data
 
 | Role | E-mail | Password |

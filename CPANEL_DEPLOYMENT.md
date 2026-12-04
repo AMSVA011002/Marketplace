@@ -2,6 +2,8 @@
 
 **Do not treat this as a security certification or a go-live approval.** The application has not been tested here on real MySQL/MariaDB, cPanel, Apache or with concurrent requests. See `SECURITY_DETAILS.md` for unresolved risks. Use a disposable staging site first; obtain independent security and financial review before accepting real transactions.
 
+See [DATABASE_SECURITY.md](DATABASE_SECURITY.md) for MySQL encryption, optional verified TLS, key management and backup requirements. Database encryption at rest is not enabled by this project.
+
 ## 1. Prepare the host
 
 - Confirm the host supports a currently supported PHP version (8.1 minimum), PDO MySQL, JSON, Filter, Ctype, sessions, Fileinfo/image functions, and cURL for social login. Use InnoDB and utf8mb4. Validate the exact MySQL/MariaDB version on staging; compatibility has not been established for every version. Keep PHP and the database patched.

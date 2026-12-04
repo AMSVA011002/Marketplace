@@ -43,6 +43,9 @@ return [
         'username' => 'root',
         'password' => '',
         'socket'   => null,
+        // For TCP MySQL on a remote host: provide a trusted CA and require TLS.
+        // Enable only after the hosting provider confirms certificate verification.
+        'tls'      => ['required' => false, 'ca_file' => ''],
         'prefix'   => '',
         'sqlite'   => __DIR__ . '/storage/database/amsva_marketplace.sqlite',
         'options'  => [],
