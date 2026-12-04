@@ -103,7 +103,8 @@ $amsva_initials    = Helper::initials($amsva_name_parts[0] ?? 'A', $amsva_name_p
             <div class="amsva-card-body">
                 <p>These checks use the web server's PHP settings. They do not verify provider approval, connectivity or a successful login. No credentials are displayed.</p>
                 <p>PHP cURL: <strong><?= $amsva_social_diagnostics['curl'] ? 'Available' : 'Missing — enable cURL in your hosting PHP settings' ?></strong><br>
-                Canonical HTTPS URL: <strong><?= $amsva_social_diagnostics['base_url'] !== null ? View::e($amsva_social_diagnostics['base_url']) : 'Missing or invalid' ?></strong></p>
+                Canonical HTTPS URL: <strong><?= $amsva_social_diagnostics['base_url'] !== null ? View::e($amsva_social_diagnostics['base_url']) : 'Missing or invalid' ?></strong><br>
+                Social database prerequisites: <strong><?= $amsva_social_diagnostics['database_ready'] ? 'Present' : 'Not ready or not readable — see the deployment README' ?></strong></p>
                 <?php foreach ($amsva_social_diagnostics['providers'] as $amsva_status): ?>
                     <div class="mb-3">
                         <strong><?= View::e($amsva_status['label']) ?>: <?= $amsva_status['enabled'] ? 'Locally configured' : 'Disabled' ?></strong>
@@ -111,7 +112,7 @@ $amsva_initials    = Helper::initials($amsva_name_parts[0] ?? 'A', $amsva_name_p
                         <?php if ($amsva_status['callback'] !== null): ?><div class="amsva-cell-muted">Callback: <code><?= View::e($amsva_status['callback']) ?></code></div><?php endif; ?>
                     </div>
                 <?php endforeach; ?>
-                <p class="mb-0">Configure the HTTPS base URL and provider credentials privately on the host. If environment credentials are set, they override the private file as a pair. On an existing installation run the security schema upgrade; this panel does not check the database. See the customer social sign-in section in the deployment README. Instagram consumer sign-in is not supported.</p>
+                <p class="mb-0">Configure the HTTPS base URL and provider credentials privately on the host. If environment credentials are set, they override the private file as a pair. On an existing installation back up first and run the security schema upgrade if needed; ask a database administrator to inspect existing tables if it fails. See the customer social sign-in section in the deployment README. Instagram consumer sign-in is not supported.</p>
             </div>
         </section>
         <?php endif; ?>

@@ -9,7 +9,16 @@ function social_expect(bool $value, string $message): void { if (!$value) throw 
 Config::configure(['db' => ['driver' => 'sqlite', 'sqlite' => ':memory:']]);
 foreach (Schema::statements('sqlite') as $statement) Db::unprepared($statement);
 foreach (Schema::indexStatements('sqlite') as $statement) Db::unprepared($statement);
+social_expect(SocialAuth::databaseReady(), 'Fresh social schema and nullable customer fields should be ready');
+Db::unprepared('DROP TABLE `customer_social_identities`');
+social_expect(!SocialAuth::databaseReady(), 'Missing social table must fail readiness');
+social_expect((int) Db::value("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='customer_social_identities'") === 0, 'Readiness check must not create the table');
 SocialAuth::ensureSchema(); SocialAuth::ensureSchema();
+social_expect(SocialAuth::databaseReady(), 'Upgrade creates social table');
+Db::unprepared('DROP INDEX `customer_social_identities_provider_subject_hash_unique`');
+social_expect(!SocialAuth::databaseReady(), 'Missing identity uniqueness must fail readiness');
+foreach (Schema::socialStatements('sqlite') as $statement) Db::unprepared($statement);
+social_expect(SocialAuth::databaseReady(), 'Restoring the missing index makes schema ready');
 Db::insert('customer_social_identities', ['customer_id' => 1, 'provider' => 'google', 'subject_hash' => hash('sha256', 'subA')]);
 try { Db::insert('customer_social_identities', ['customer_id' => 2, 'provider' => 'google', 'subject_hash' => hash('sha256', 'subA')]); throw new Exception('Provider subject linked twice'); } catch (PDOException $e) {}
 try { Db::insert('customer_social_identities', ['customer_id' => 1, 'provider' => 'google', 'subject_hash' => hash('sha256', 'subB')]); throw new Exception('Customer has two identities for provider'); } catch (PDOException $e) {}
@@ -36,4 +45,10 @@ foreach (SocialAuth::PROVIDERS as $provider => $label) {
     social_expect(!str_contains($url, 'secret'), 'Client secret leaked to browser');
 }
 social_expect(SocialAuth::config('unknown') === null, 'Unknown providers must not be accepted');
+Db::unprepared('DROP TABLE `customers`');
+Db::unprepared('CREATE TABLE `customers` (`id` INTEGER PRIMARY KEY, `email` TEXT NOT NULL, `password` TEXT NULL)');
+social_expect(!SocialAuth::databaseReady(), 'Legacy required email must fail readiness');
+Db::unprepared('DROP TABLE `customers`');
+Db::unprepared('CREATE TABLE `customers` (`id` INTEGER PRIMARY KEY, `email` TEXT NULL, `password` TEXT NOT NULL)');
+social_expect(!SocialAuth::databaseReady(), 'Legacy required password must fail readiness');
 echo "Social onboarding, rollback, identity uniqueness and authorization parameters passed.\n";

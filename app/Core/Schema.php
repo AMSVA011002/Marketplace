@@ -116,8 +116,9 @@ final class Schema
     /**
      * Verify security-table unique keys. Create missing tables only when needed,
      * so the normal runtime database user can be deprived of DDL privileges.
+     * Set $createIfMissing to false for non-mutating diagnostics.
      */
-    public static function ensureSecurityTable(string $table): void
+    public static function ensureSecurityTable(string $table, bool $createIfMissing = true): void
     {
         $required = [
             'customer_password_resets' => [['customer_id'], ['token_hash']],
@@ -129,6 +130,7 @@ final class Schema
             ? (int) Db::value('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?', [$table]) > 0
             : (int) Db::value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", [$table]) > 0;
         if (!$exists) {
+            if (!$createIfMissing) throw new RuntimeException('A required security table is missing.');
             $statements = $table === 'customer_password_resets' ? self::passwordResetStatements($driver) : self::socialStatements($driver);
             foreach ($statements as $statement) Db::unprepared($statement);
         }
